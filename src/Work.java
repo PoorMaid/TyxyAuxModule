@@ -225,10 +225,12 @@ public class Work {
                     try {
                         r.run();
                     } catch (Throwable t) {
+                        Crash.log("ui", t);
                     }
                 }
             });
         } catch (Throwable t) {
+            Crash.log("ui-post", t);
         }
     }
 
@@ -239,10 +241,12 @@ public class Work {
                     try {
                         r.run();
                     } catch (Throwable t) {
+                        Crash.log("ui-delay", t);
                     }
                 }
             }, delay);
         } catch (Throwable t) {
+            Crash.log("ui-post-delay", t);
         }
     }
 }

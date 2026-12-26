@@ -25,7 +25,7 @@ public class Sync {
         }
         on = true;
         server = true;
-        Thread srv = new Thread(new Runnable() {
+        Thread srv = Work.safeThread("tyxy-sync-s", new Runnable() {
             public void run() {
                 try {
                     ss = new ServerSocket(PORT);
@@ -57,8 +57,7 @@ public class Sync {
                     linked = false;
                 }
             }
-        }, "tyxy-sync-s");
-        srv.setDaemon(true);
+        });
         srv.start();
     }
 
@@ -69,7 +68,7 @@ public class Sync {
         on = true;
         server = false;
         linked = false;
-        Thread cli = new Thread(new Runnable() {
+        Thread cli = Work.safeThread("tyxy-sync-c", new Runnable() {
             public void run() {
                 int tries = 0;
                 while (on && !server && !linked) {
@@ -98,8 +97,7 @@ public class Sync {
                 }
                 linked = false;
             }
-        }, "tyxy-sync-c");
-        cli.setDaemon(true);
+        });
         cli.start();
     }
 

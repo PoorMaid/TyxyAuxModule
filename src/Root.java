@@ -88,7 +88,7 @@ public class Root {
         }
         final Process fp = p;
         final ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        Thread rd = new Thread(new Runnable() {
+        Thread rd = Work.safeThread("tyxy-su-read", new Runnable() {
             public void run() {
                 try {
                     InputStream is = fp.getInputStream();
@@ -115,8 +115,7 @@ public class Root {
                 } catch (Throwable t) {
                 }
             }
-        }, "tyxy-su-read");
-        rd.setDaemon(true);
+        });
         rd.start();
         try {
             OutputStream os = p.getOutputStream();

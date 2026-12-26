@@ -1538,7 +1538,7 @@ public class Api {
             final File fz = zf;
             final String[] res = new String[1];
             final String[] err = new String[1];
-            Thread th = new Thread(new Runnable() {
+            Thread th = Work.safeThread("tyxy-api-import", new Runnable() {
                 public void run() {
                     try {
                         res[0] = Pack.importZip(fz);
@@ -1546,8 +1546,7 @@ public class Api {
                         err[0] = t.getMessage() == null ? t.toString() : t.getMessage();
                     }
                 }
-            }, "tyxy-api-import");
-            th.setDaemon(true);
+            });
             th.start();
             try {
                 th.join(20000);
@@ -1620,7 +1619,7 @@ public class Api {
             final boolean fhide = p.optBoolean("hide", true);
             final String[] out = new String[1];
             final String[] err = new String[1];
-            Thread th = new Thread(new Runnable() {
+            Thread th = Work.safeThread("tyxy-api-build", new Runnable() {
                 public void run() {
                     try {
                         out[0] = Packer.build(fid, fname, fpkg, fvc, fvn, null, fhide);
@@ -1628,8 +1627,7 @@ public class Api {
                         err[0] = t.getMessage() == null ? t.toString() : t.getMessage();
                     }
                 }
-            }, "tyxy-api-build");
-            th.setDaemon(true);
+            });
             th.start();
             th.join(180000);
             if (out[0] == null) {

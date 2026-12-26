@@ -82,6 +82,7 @@ public class Agent {
             return;
         }
         busy = true;
+        clearActions();
         Work.io(new Runnable() {
             public void run() {
                 loop(question.trim(), cb);

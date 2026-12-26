@@ -64,7 +64,7 @@ public class Peers {
             return;
         }
         started = true;
-        Thread th = new Thread(new Runnable() {
+        Thread th = Work.safeThread("tyxy-peers", new Runnable() {
             public void run() {
                 while (true) {
                     try {
@@ -78,8 +78,7 @@ public class Peers {
                     }
                 }
             }
-        }, "tyxy-peers");
-        th.setDaemon(true);
+        });
         th.start();
     }
 

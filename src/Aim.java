@@ -64,7 +64,7 @@ public class Aim {
         }
         busy = true;
         lastShot = System.currentTimeMillis();
-        Thread at = new Thread(new Runnable() {
+        Thread at = Work.safeThread("tyxy-aim", new Runnable() {
             public void run() {
                 try {
                     slide(gx, gy);
@@ -73,8 +73,7 @@ public class Aim {
                     busy = false;
                 }
             }
-        }, "tyxy-aim");
-        at.setDaemon(true);
+        });
         at.start();
         return 1;
     }

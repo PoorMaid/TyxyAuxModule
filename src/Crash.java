@@ -135,6 +135,7 @@ public class Crash {
     }
 
     public static String text() {
+        java.io.RandomAccessFile raf = null;
         try {
             if (FILE == null || !FILE.exists()) {
                 return LAST.length() == 0 ? "没有崩溃记录" : LAST;
@@ -142,13 +143,14 @@ public class Crash {
             long len = FILE.length();
             int want = (int) Math.min(len, 12000);
             byte[] b = new byte[want];
-            java.io.RandomAccessFile raf = new java.io.RandomAccessFile(FILE, "r");
+            raf = new java.io.RandomAccessFile(FILE, "r");
             raf.seek(len - want);
             raf.readFully(b);
-            raf.close();
             return "（只显示最近 " + want + " 字节，共 " + len + "）\n" + new String(b, "UTF-8");
         } catch (Throwable t) {
             return "读不到日志：" + t;
+        } finally {
+            try { if (raf != null) raf.close(); } catch (Throwable t) { }
         }
     }
 

@@ -206,17 +206,19 @@ public class Mem {
     static String mapsText() {
         StringBuilder sb = new StringBuilder(65536);
         boolean any = false;
+        BufferedReader br = null;
         try {
-            BufferedReader br = new BufferedReader(new FileReader("/proc/self/maps"));
+            br = new BufferedReader(new FileReader("/proc/self/maps"));
             char[] cb = new char[8192];
             int r;
             while ((r = br.read(cb)) > 0) {
                 sb.append(cb, 0, r);
                 any = true;
             }
-            br.close();
         } catch (Throwable t) {
             any = sb.length() > 0;
+        } finally {
+            try { if (br != null) br.close(); } catch (Throwable t) { }
         }
         if (sb.length() > 0) {
             mapsVia = "java";
@@ -3801,8 +3803,9 @@ public class Mem {
         if (f == null || !f.isFile()) {
             return m;
         }
+        BufferedReader r = null;
         try {
-            BufferedReader r = new BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8"));
+            r = new BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8"));
             String ln;
             while ((ln = r.readLine()) != null) {
                 String x = ln.trim();
@@ -3812,8 +3815,9 @@ public class Mem {
                 }
                 m.put(x.substring(0, p), x.substring(p + 1));
             }
-            r.close();
         } catch (Throwable t) {
+        } finally {
+            try { if (r != null) r.close(); } catch (Throwable t) { }
         }
         return m;
     }

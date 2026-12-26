@@ -234,12 +234,11 @@ public class Trig {
         }
         running = true;
         logln("侦听开始");
-        th = new Thread(new Runnable() {
+        th = Work.safeThread("tyxy-trig", new Runnable() {
             public void run() {
                 loop();
             }
-        }, "tyxy-trig");
-        th.setDaemon(true);
+        });
         th.start();
     }
 

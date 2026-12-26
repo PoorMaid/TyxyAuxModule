@@ -1678,6 +1678,7 @@ public class Bridge {
                 Sse old = SSES.remove(first);
                 if (old != null) {
                     old.closed = true;
+                    try { if (old.s != null) old.s.close(); } catch (Throwable t) { }
                 }
             }
         }
