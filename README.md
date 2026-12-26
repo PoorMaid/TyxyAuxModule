@@ -2,15 +2,15 @@
 
 跑在田园协议修改器容器里的 Xposed 模块。模块本身不装进系统，而是由主程序把 APK 内嵌进两个宿主，再在容器里对指定应用开作用域即可生效。免 root、不用 Magisk、不用 LSPosed。
 
-## 版本 v12.75
+## 版本 v12.76
 
-- 版本号 165 / 12.75，随主程序 3.74 与 32 内核 2.44 一起分发
-- 持久化读路径流收口：配置、书签、网络规则、结构表读取统一在 finally 关闭输入流，异常路径不再泄漏文件句柄
-- 应用列表返回集合空引用兜底，反射取列表异常时返回空集合而非 null，避免遍历处空指针
+- 版本号 166 / 12.76，随主程序 3.75 与 32 内核 2.44 一起分发
+- 位图资源收口：打包图标解码原图用完即回收，截屏缓存清空时回收位图与像素数组，字形学习输出流异常路径也在 finally 关闭
+- 复用既有容错与判空，不改变现有界面行为
 
 ## 下载
 
-[Releases](https://github.com/PoorMaid/TyxyAuxModule/releases) 取 `TyxyAuxModule-v12.75.apk`，附 `SHA256SUMS.txt`。整机安装请走主项目 [TyxyProtocolEditor](https://github.com/PoorMaid/TyxyProtocolEditor)，模块已内嵌，不需要单独装。
+[Releases](https://github.com/PoorMaid/TyxyAuxModule/releases) 取 `TyxyAuxModule-v12.76.apk`，附 `SHA256SUMS.txt`。整机安装请走主项目 [TyxyProtocolEditor](https://github.com/PoorMaid/TyxyProtocolEditor)，模块已内嵌，不需要单独装。
 
 ## 源码
 
