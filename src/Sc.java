@@ -31,11 +31,11 @@ public class Sc {
         if (!f.isFile()) {
             return def;
         }
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             byte[] b = new byte[(int) f.length()];
             int n = in.read(b);
-            in.close();
             if (n <= 0) {
                 return def;
             }
@@ -48,6 +48,13 @@ public class Sc {
                 }
             }
         } catch (Throwable t) {
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
         return def;
     }
@@ -73,12 +80,12 @@ public class Sc {
         File f = file();
         StringBuilder sb = new StringBuilder();
         boolean hit = false;
+        FileInputStream in = null;
         try {
             if (f.isFile()) {
-                FileInputStream in = new FileInputStream(f);
+                in = new FileInputStream(f);
                 byte[] b = new byte[(int) f.length()];
                 int n = in.read(b);
-                in.close();
                 if (n > 0) {
                     String[] ls = new String(b, 0, n, "UTF-8").split("\n", -1);
                     for (int i = 0; i < ls.length; i++) {
@@ -104,6 +111,13 @@ public class Sc {
             return Io.atomicWrite(f, sb.toString().getBytes("UTF-8"));
         } catch (Throwable t) {
             return false;
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 
@@ -112,14 +126,21 @@ public class Sc {
         if (!f.isFile()) {
             return "";
         }
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             byte[] b = new byte[(int) f.length()];
             int n = in.read(b);
-            in.close();
             return n <= 0 ? "" : new String(b, 0, n, "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 

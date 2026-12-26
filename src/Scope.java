@@ -78,11 +78,11 @@ public class Scope {
         if (f == null || !f.isFile()) {
             return o;
         }
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             byte[] b = new byte[(int) f.length()];
             int n = in.read(b);
-            in.close();
             if (n <= 0) {
                 return o;
             }
@@ -94,6 +94,13 @@ public class Scope {
                 }
             }
         } catch (Throwable t) {
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
         return o;
     }

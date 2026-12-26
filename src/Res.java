@@ -100,12 +100,14 @@ public class Res {
                 k++;
             }
         }
+        InputStream in = null;
+        FileOutputStream fo = null;
         try {
-            InputStream in = c.getContentResolver().openInputStream(u);
+            in = c.getContentResolver().openInputStream(u);
             if (in == null) {
                 return "";
             }
-            FileOutputStream fo = new FileOutputStream(out);
+            fo = new FileOutputStream(out);
             byte[] b = new byte[16384];
             int n;
             long total = 0;
@@ -113,16 +115,11 @@ public class Res {
                 fo.write(b, 0, n);
                 total += n;
                 if (total > 64L * 1024 * 1024) {
-                    fo.flush();
-                    fo.close();
-                    in.close();
                     out.delete();
                     return "";
                 }
             }
             fo.flush();
-            fo.close();
-            in.close();
             if (out.length() == 0) {
                 out.delete();
                 return "";
@@ -130,6 +127,19 @@ public class Res {
             return out.getName();
         } catch (Throwable t) {
             return "";
+        } finally {
+            try {
+                if (fo != null) {
+                    fo.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 
@@ -172,13 +182,22 @@ public class Res {
                 return out;
             }
             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-            FileInputStream fi = new FileInputStream(f);
-            byte[] buf = new byte[4096];
-            int r;
-            while ((r = fi.read(buf)) > 0) {
-                bo.write(buf, 0, r);
+            FileInputStream fi = null;
+            try {
+                fi = new FileInputStream(f);
+                byte[] buf = new byte[4096];
+                int r;
+                while ((r = fi.read(buf)) > 0) {
+                    bo.write(buf, 0, r);
+                }
+            } finally {
+                try {
+                    if (fi != null) {
+                        fi.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            fi.close();
             String[] ls = new String(bo.toByteArray(), "UTF-8").split("\n");
             for (int i = 0; i < ls.length; i++) {
                 String[] p = ls[i].split("\\|", 3);
@@ -287,16 +306,31 @@ public class Res {
     }
 
     static void copy(File a, File b) throws Exception {
-        FileInputStream in = new FileInputStream(a);
-        FileOutputStream out = new FileOutputStream(b);
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) > 0) {
-            out.write(buf, 0, n);
+        FileInputStream in = null;
+        FileOutputStream out = null;
+        try {
+            in = new FileInputStream(a);
+            out = new FileOutputStream(b);
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            out.flush();
+        } finally {
+            try {
+                if (out != null) {
+                    out.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        out.flush();
-        out.close();
-        in.close();
     }
 
     static volatile boolean installed;
@@ -466,9 +500,18 @@ public class Res {
                 return "";
             }
             byte[] b = new byte[(int) f.length()];
-            FileInputStream fi = new FileInputStream(f);
-            fi.read(b);
-            fi.close();
+            FileInputStream fi = null;
+            try {
+                fi = new FileInputStream(f);
+                fi.read(b);
+            } finally {
+                try {
+                    if (fi != null) {
+                        fi.close();
+                    }
+                } catch (Throwable t) {
+                }
+            }
             String ext = imgName(resName);
             String mime = "image/png";
             if (ext.equals("jpg") || ext.equals("jpeg")) {

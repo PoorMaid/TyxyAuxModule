@@ -225,10 +225,19 @@ public class Stealth {
             Context c = Res.ctx();
             File dir = c != null ? c.getCacheDir() : new File("/data/local/tmp");
             File f = new File(dir, ".t" + (System.currentTimeMillis() % 10000) + ".so");
-            FileOutputStream fo = new FileOutputStream(f);
-            fo.write(so);
-            fo.flush();
-            fo.close();
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(f);
+                fo.write(so);
+                fo.flush();
+            } finally {
+                try {
+                    if (fo != null) {
+                        fo.close();
+                    }
+                } catch (Throwable t) {
+                }
+            }
             System.load(f.getAbsolutePath());
             libPath = f.getAbsolutePath();
             if (f.delete()) {
@@ -246,15 +255,15 @@ public class Stealth {
     }
 
     static String[] mapsLines(String key) {
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream("/proc/self/maps");
+            in = new FileInputStream("/proc/self/maps");
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[65536];
             int n;
             while ((n = in.read(b)) > 0) {
                 bo.write(b, 0, n);
             }
-            in.close();
             String all = new String(bo.toByteArray(), "UTF-8");
             String[] ls = all.split("\n");
             java.util.ArrayList<String> hit = new java.util.ArrayList<String>();
@@ -266,6 +275,13 @@ public class Stealth {
             return hit.toArray(new String[hit.size()]);
         } catch (Throwable t) {
             return null;
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 

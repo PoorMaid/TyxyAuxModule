@@ -35,14 +35,23 @@ public class Swap {
                     return;
                 }
                 byte[] d = new byte[(int) x.length()];
-                FileInputStream fi = new FileInputStream(x);
-                fi.read(d);
-                fi.close();
-                String[] ls = new String(d, "UTF-8").split("\n");
-                for (int i = 0; i < ls.length; i++) {
-                    String[] p = ls[i].split("\\|", 2);
-                    if (p.length == 2 && p[0].length() > 0) {
-                        TEX.add(new String[]{p[0], p[1]});
+                FileInputStream fi = null;
+                try {
+                    fi = new FileInputStream(x);
+                    fi.read(d);
+                    String[] ls = new String(d, "UTF-8").split("\n");
+                    for (int i = 0; i < ls.length; i++) {
+                        String[] p = ls[i].split("\\|", 2);
+                        if (p.length == 2 && p[0].length() > 0) {
+                            TEX.add(new String[]{p[0], p[1]});
+                        }
+                    }
+                } finally {
+                    try {
+                        if (fi != null) {
+                            fi.close();
+                        }
+                    } catch (Throwable t) {
                     }
                 }
             } catch (Throwable t) {
@@ -62,10 +71,19 @@ public class Swap {
             if (x == null) {
                 return;
             }
-            FileOutputStream fo = new FileOutputStream(x);
-            fo.write(b.toString().getBytes("UTF-8"));
-            fo.flush();
-            fo.close();
+            FileOutputStream fo = null;
+            try {
+                fo = new FileOutputStream(x);
+                fo.write(b.toString().getBytes("UTF-8"));
+                fo.flush();
+            } finally {
+                try {
+                    if (fo != null) {
+                        fo.close();
+                    }
+                } catch (Throwable t) {
+                }
+            }
         } catch (Throwable t) {
         }
     }
@@ -129,17 +147,26 @@ public class Swap {
                 return null;
             }
             byte[] d = new byte[(int) x.length()];
-            FileInputStream fi = new FileInputStream(x);
-            int n = 0;
-            while (n < d.length) {
-                int r = fi.read(d, n, d.length - n);
-                if (r <= 0) {
-                    break;
+            FileInputStream fi = null;
+            try {
+                fi = new FileInputStream(x);
+                int n = 0;
+                while (n < d.length) {
+                    int r = fi.read(d, n, d.length - n);
+                    if (r <= 0) {
+                        break;
+                    }
+                    n += r;
                 }
-                n += r;
+                return d;
+            } finally {
+                try {
+                    if (fi != null) {
+                        fi.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            fi.close();
-            return d;
         } catch (Throwable t) {
             return null;
         }
@@ -324,16 +351,31 @@ public class Swap {
     }
 
     static void copy(File a, File b) throws Exception {
-        FileInputStream in = new FileInputStream(a);
-        FileOutputStream out = new FileOutputStream(b);
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) > 0) {
-            out.write(buf, 0, n);
+        FileInputStream in = null;
+        FileOutputStream out = null;
+        try {
+            in = new FileInputStream(a);
+            out = new FileOutputStream(b);
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            out.flush();
+        } finally {
+            try {
+                if (out != null) {
+                    out.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        out.flush();
-        out.close();
-        in.close();
     }
 
     public static int restoreAll() {

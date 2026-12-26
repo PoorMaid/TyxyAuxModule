@@ -116,36 +116,54 @@ public class Seed {
             dst.mkdirs();
         }
         String rootCanon = dst.getCanonicalPath();
-        ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(data));
-        ZipEntry e;
-        while ((e = zin.getNextEntry()) != null) {
-            String nm = e.getName();
-            if (nm.indexOf("..") >= 0) {
-                continue;
-            }
-            File out = new File(dst, nm);
-            String cp = out.getCanonicalPath();
-            if (!cp.equals(rootCanon) && !cp.startsWith(rootCanon + File.separator)) {
-                continue;
-            }
-            if (e.isDirectory()) {
-                out.mkdirs();
-            } else {
-                File p = out.getParentFile();
-                if (p != null && !p.exists()) {
-                    p.mkdirs();
+        ZipInputStream zin = null;
+        try {
+            zin = new ZipInputStream(new ByteArrayInputStream(data));
+            ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                String nm = e.getName();
+                if (nm.indexOf("..") >= 0) {
+                    continue;
                 }
-                FileOutputStream fo = new FileOutputStream(out);
-                byte[] b = new byte[8192];
-                int k;
-                while ((k = zin.read(b)) > 0) {
-                    fo.write(b, 0, k);
+                File out = new File(dst, nm);
+                String cp = out.getCanonicalPath();
+                if (!cp.equals(rootCanon) && !cp.startsWith(rootCanon + File.separator)) {
+                    continue;
                 }
-                fo.close();
+                if (e.isDirectory()) {
+                    out.mkdirs();
+                } else {
+                    File p = out.getParentFile();
+                    if (p != null && !p.exists()) {
+                        p.mkdirs();
+                    }
+                    FileOutputStream fo = null;
+                    try {
+                        fo = new FileOutputStream(out);
+                        byte[] b = new byte[8192];
+                        int k;
+                        while ((k = zin.read(b)) > 0) {
+                            fo.write(b, 0, k);
+                        }
+                    } finally {
+                        try {
+                            if (fo != null) {
+                                fo.close();
+                            }
+                        } catch (Throwable t) {
+                        }
+                    }
+                }
+                zin.closeEntry();
             }
-            zin.closeEntry();
+        } finally {
+            try {
+                if (zin != null) {
+                    zin.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        zin.close();
     }
 
     public static boolean hidden() {

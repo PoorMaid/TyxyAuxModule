@@ -46,16 +46,25 @@ public class Dev {
             }
             stamp = f.lastModified();
             HashMap<String, String> m = new HashMap<String, String>();
-            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
-            String ln;
-            while ((ln = r.readLine()) != null) {
-                int i = ln.indexOf('=');
-                if (i <= 0) {
-                    continue;
+            BufferedReader r = null;
+            try {
+                r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+                String ln;
+                while ((ln = r.readLine()) != null) {
+                    int i = ln.indexOf('=');
+                    if (i <= 0) {
+                        continue;
+                    }
+                    m.put(ln.substring(0, i).trim(), ln.substring(i + 1).trim());
                 }
-                m.put(ln.substring(0, i).trim(), ln.substring(i + 1).trim());
+            } finally {
+                try {
+                    if (r != null) {
+                        r.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            r.close();
             on = "1".equals(m.get("on"));
             brand = s(m.get("brand"));
             model = s(m.get("model"));

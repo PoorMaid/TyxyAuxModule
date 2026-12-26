@@ -136,8 +136,14 @@ public class Tree {
         try {
             byte[] b = new byte[(int) new File("/proc/self/maps").length()];
             FileInputStream fi = new FileInputStream("/proc/self/maps");
-            fi.read(b);
-            fi.close();
+            try {
+                fi.read(b);
+            } finally {
+                try {
+                    fi.close();
+                } catch (Throwable t) {
+                }
+            }
             String[] ls = new String(b, "UTF-8").split("\n");
             for (int i = 0; i < ls.length; i++) {
                 String s = ls[i].trim();
@@ -206,9 +212,18 @@ public class Tree {
             }
             int n = (int) Math.min(2048, f.length());
             byte[] b = new byte[n];
-            FileInputStream fi = new FileInputStream(f);
-            fi.read(b);
-            fi.close();
+            FileInputStream fi = null;
+            try {
+                fi = new FileInputStream(f);
+                fi.read(b);
+            } finally {
+                try {
+                    if (fi != null) {
+                        fi.close();
+                    }
+                } catch (Throwable t) {
+                }
+            }
             int ok = 0;
             for (int i = 0; i < n; i++) {
                 int c = b[i] & 0xFF;
@@ -226,17 +241,26 @@ public class Tree {
         try {
             int n = (int) Math.min(max, f.length());
             byte[] b = new byte[n];
-            FileInputStream fi = new FileInputStream(f);
-            int r = 0;
-            while (r < n) {
-                int k = fi.read(b, r, n - r);
-                if (k <= 0) {
-                    break;
+            FileInputStream fi = null;
+            try {
+                fi = new FileInputStream(f);
+                int r = 0;
+                while (r < n) {
+                    int k = fi.read(b, r, n - r);
+                    if (k <= 0) {
+                        break;
+                    }
+                    r += k;
                 }
-                r += k;
+                return new String(b, 0, r, "UTF-8");
+            } finally {
+                try {
+                    if (fi != null) {
+                        fi.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            fi.close();
-            return new String(b, 0, r, "UTF-8");
         } catch (Throwable t) {
             return "";
         }
@@ -245,24 +269,34 @@ public class Tree {
     public static String hexFile(File f, long off, int len) {
         try {
             byte[] b = new byte[len];
-            FileInputStream fi = new FileInputStream(f);
-            long sk = 0;
-            while (sk < off) {
-                long k = fi.skip(off - sk);
-                if (k <= 0) {
-                    break;
-                }
-                sk += k;
-            }
+            FileInputStream fi = null;
             int n = 0;
-            while (n < len) {
-                int k = fi.read(b, n, len - n);
-                if (k <= 0) {
-                    break;
+            try {
+                fi = new FileInputStream(f);
+                long sk = 0;
+                while (sk < off) {
+                    long k = fi.skip(off - sk);
+                    if (k <= 0) {
+                        break;
+                    }
+                    sk += k;
                 }
-                n += k;
+                n = 0;
+                while (n < len) {
+                    int k = fi.read(b, n, len - n);
+                    if (k <= 0) {
+                        break;
+                    }
+                    n += k;
+                }
+            } finally {
+                try {
+                    if (fi != null) {
+                        fi.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            fi.close();
             if (n <= 0) {
                 return "";
             }
@@ -302,20 +336,33 @@ public class Tree {
     }
 
     public static boolean copy(File a, File b) {
+        FileInputStream fi = null;
+        FileOutputStream fo = null;
         try {
-            FileInputStream fi = new FileInputStream(a);
-            FileOutputStream fo = new FileOutputStream(b, false);
+            fi = new FileInputStream(a);
+            fo = new FileOutputStream(b, false);
             byte[] buf = new byte[16384];
             int n;
             while ((n = fi.read(buf)) > 0) {
                 fo.write(buf, 0, n);
             }
             fo.flush();
-            fo.close();
-            fi.close();
             return true;
         } catch (Throwable t) {
             return false;
+        } finally {
+            try {
+                if (fo != null) {
+                    fo.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (fi != null) {
+                    fi.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 

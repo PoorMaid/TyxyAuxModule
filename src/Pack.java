@@ -78,15 +78,30 @@ public class Pack {
                 if (f.isDirectory()) {
                     copyDir(f, t);
                 } else {
-                    java.io.FileInputStream in = new java.io.FileInputStream(f);
-                    FileOutputStream out = new FileOutputStream(t);
-                    byte[] b = new byte[8192];
-                    int n;
-                    while ((n = in.read(b)) > 0) {
-                        out.write(b, 0, n);
+                    java.io.FileInputStream in = null;
+                    FileOutputStream out = null;
+                    try {
+                        in = new java.io.FileInputStream(f);
+                        out = new FileOutputStream(t);
+                        byte[] b = new byte[8192];
+                        int n;
+                        while ((n = in.read(b)) > 0) {
+                            out.write(b, 0, n);
+                        }
+                    } finally {
+                        try {
+                            if (out != null) {
+                                out.close();
+                            }
+                        } catch (Throwable t6) {
+                        }
+                        try {
+                            if (in != null) {
+                                in.close();
+                            }
+                        } catch (Throwable t7) {
+                        }
                     }
-                    in.close();
-                    out.close();
                 }
             }
         } catch (Throwable t) {
@@ -197,14 +212,23 @@ public class Pack {
         if (n > 2097152L) {
             throw new RuntimeException("文件太大");
         }
-        InputStream in = new java.io.FileInputStream(f);
+        InputStream in = null;
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        int k;
-        while ((k = in.read(b)) > 0) {
-            bo.write(b, 0, k);
+        try {
+            in = new java.io.FileInputStream(f);
+            byte[] b = new byte[8192];
+            int k;
+            while ((k = in.read(b)) > 0) {
+                bo.write(b, 0, k);
+            }
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        in.close();
         return new String(bo.toByteArray(), "UTF-8");
     }
 
@@ -213,10 +237,19 @@ public class Pack {
         if (p != null && !p.exists()) {
             p.mkdirs();
         }
-        java.io.OutputStreamWriter w = new java.io.OutputStreamWriter(new FileOutputStream(f), "UTF-8");
-        w.write(s);
-        w.flush();
-        w.close();
+        java.io.OutputStreamWriter w = null;
+        try {
+            w = new java.io.OutputStreamWriter(new FileOutputStream(f), "UTF-8");
+            w.write(s);
+            w.flush();
+        } finally {
+            try {
+                if (w != null) {
+                    w.close();
+                }
+            } catch (Throwable t) {
+            }
+        }
     }
 
     static String safe(String s) {
@@ -249,35 +282,53 @@ public class Pack {
     static void unzipTo(File zip, File dst) throws Throwable {
         dst.mkdirs();
         String rootCanon = dst.getCanonicalPath();
-        java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zip));
-        java.util.zip.ZipEntry e;
-        while ((e = zin.getNextEntry()) != null) {
-            String nm = e.getName();
-            if (nm.indexOf("..") < 0) {
-                File out = new File(dst, nm);
-                String cp = out.getCanonicalPath();
-                if (cp.equals(rootCanon) || cp.startsWith(rootCanon + File.separator)) {
-                    if (e.isDirectory()) {
-                        out.mkdirs();
-                    } else {
-                        File pp = out.getParentFile();
-                        if (pp != null && !pp.exists()) {
-                            pp.mkdirs();
+        java.util.zip.ZipInputStream zin = null;
+        try {
+            zin = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zip));
+            java.util.zip.ZipEntry e;
+            while ((e = zin.getNextEntry()) != null) {
+                String nm = e.getName();
+                if (nm.indexOf("..") < 0) {
+                    File out = new File(dst, nm);
+                    String cp = out.getCanonicalPath();
+                    if (cp.equals(rootCanon) || cp.startsWith(rootCanon + File.separator)) {
+                        if (e.isDirectory()) {
+                            out.mkdirs();
+                        } else {
+                            File pp = out.getParentFile();
+                            if (pp != null && !pp.exists()) {
+                                pp.mkdirs();
+                            }
+                            FileOutputStream fo = null;
+                            try {
+                                fo = new FileOutputStream(out);
+                                byte[] b = new byte[8192];
+                                int k;
+                                while ((k = zin.read(b)) > 0) {
+                                    fo.write(b, 0, k);
+                                }
+                                fo.flush();
+                            } finally {
+                                try {
+                                    if (fo != null) {
+                                        fo.close();
+                                    }
+                                } catch (Throwable t) {
+                                }
+                            }
                         }
-                        FileOutputStream fo = new FileOutputStream(out);
-                        byte[] b = new byte[8192];
-                        int k;
-                        while ((k = zin.read(b)) > 0) {
-                            fo.write(b, 0, k);
-                        }
-                        fo.flush();
-                        fo.close();
                     }
                 }
+                zin.closeEntry();
             }
-            zin.closeEntry();
+        } finally {
+            try {
+                if (zin != null) {
+                    zin.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        zin.close();
     }
 
     static void findPacks(File dir, ArrayList<File> out, int depth) {
@@ -404,13 +455,22 @@ public class Pack {
                 zipInto(zo, f, prefix + f.getName() + "/");
             } else {
                 zo.putNextEntry(new java.util.zip.ZipEntry(prefix + f.getName()));
-                java.io.FileInputStream in = new java.io.FileInputStream(f);
-                byte[] b = new byte[8192];
-                int n;
-                while ((n = in.read(b)) > 0) {
-                    zo.write(b, 0, n);
+                java.io.FileInputStream in = null;
+                try {
+                    in = new java.io.FileInputStream(f);
+                    byte[] b = new byte[8192];
+                    int n;
+                    while ((n = in.read(b)) > 0) {
+                        zo.write(b, 0, n);
+                    }
+                } finally {
+                    try {
+                        if (in != null) {
+                            in.close();
+                        }
+                    } catch (Throwable t) {
+                    }
                 }
-                in.close();
                 zo.closeEntry();
             }
         }
@@ -679,26 +739,38 @@ public class Pack {
 
     public static String importUri(android.content.Context c, android.net.Uri u) {
         File tmp = new File(Cfg.DIR, "_pack_import.zip");
+        java.io.InputStream in = null;
+        FileOutputStream fo = null;
         try {
-            java.io.InputStream in = c.getContentResolver().openInputStream(u);
+            in = c.getContentResolver().openInputStream(u);
             if (in == null) {
                 return "";
             }
-            FileOutputStream fo = new FileOutputStream(tmp);
+            fo = new FileOutputStream(tmp);
             byte[] b = new byte[16384];
             int k;
             while ((k = in.read(b)) > 0) {
                 fo.write(b, 0, k);
             }
             fo.flush();
-            fo.close();
-            in.close();
             String id = importZip(tmp);
             return id;
         } catch (Throwable t) {
             Rec.add("导入脚本集失败：" + t.getMessage());
             return "";
         } finally {
+            try {
+                if (fo != null) {
+                    fo.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
             try {
                 tmp.delete();
             } catch (Throwable t2) {

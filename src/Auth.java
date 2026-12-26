@@ -45,29 +45,42 @@ public class Auth {
     }
 
     static String readAll(File f) {
+        FileInputStream in = null;
         try {
-            FileInputStream in = new FileInputStream(f);
+            in = new FileInputStream(f);
             byte[] b = new byte[(int) f.length()];
             int n = in.read(b);
-            in.close();
             if (n <= 0) {
                 return "";
             }
             return new String(b, 0, n, "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 
     static void writeAll(File f, String s) {
+        OutputStreamWriter w = null;
         try {
             FileOutputStream o = new FileOutputStream(f);
-            OutputStreamWriter w = new OutputStreamWriter(o, "UTF-8");
+            w = new OutputStreamWriter(o, "UTF-8");
             w.write(s);
             w.flush();
-            w.close();
-            o.close();
         } catch (Throwable t) {
+        } finally {
+            try {
+                if (w != null) {
+                    w.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 
@@ -559,17 +572,30 @@ public class Auth {
     }
 
     static void copy(File a, File b) {
+        FileInputStream in = null;
+        FileOutputStream out = null;
         try {
-            FileInputStream in = new FileInputStream(a);
-            FileOutputStream out = new FileOutputStream(b);
+            in = new FileInputStream(a);
+            out = new FileOutputStream(b);
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0) {
                 out.write(buf, 0, n);
             }
-            in.close();
-            out.close();
         } catch (Throwable t) {
+        } finally {
+            try {
+                if (out != null) {
+                    out.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 

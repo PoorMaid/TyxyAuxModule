@@ -23,19 +23,28 @@ public class Diag2 {
             return "";
         }
         try {
-            FileInputStream in = new FileInputStream(f);
-            long len = f.length();
-            long skip = len > max ? len - max : 0;
-            if (skip > 0) {
-                in.skip(skip);
+            FileInputStream in = null;
+            try {
+                in = new FileInputStream(f);
+                long len = f.length();
+                long skip = len > max ? len - max : 0;
+                if (skip > 0) {
+                    in.skip(skip);
+                }
+                byte[] b = new byte[(int) (len - skip)];
+                int n = in.read(b);
+                if (n <= 0) {
+                    return "";
+                }
+                return new String(b, 0, n, "UTF-8");
+            } finally {
+                try {
+                    if (in != null) {
+                        in.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            byte[] b = new byte[(int) (len - skip)];
-            int n = in.read(b);
-            in.close();
-            if (n <= 0) {
-                return "";
-            }
-            return new String(b, 0, n, "UTF-8");
         } catch (Throwable t) {
             return "";
         }
@@ -91,13 +100,21 @@ public class Diag2 {
         String nm = "tyxy-log-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date()) + ".txt";
         File out = new File(logDir(), nm);
         try {
-            FileOutputStream o = new FileOutputStream(out);
-            OutputStreamWriter w = new OutputStreamWriter(o, "UTF-8");
-            w.write(sb.toString());
-            w.flush();
-            w.close();
-            o.close();
-            return "已导出：" + out.getAbsolutePath() + "（" + out.length() + " B）";
+            OutputStreamWriter w = null;
+            try {
+                FileOutputStream o = new FileOutputStream(out);
+                w = new OutputStreamWriter(o, "UTF-8");
+                w.write(sb.toString());
+                w.flush();
+                return "已导出：" + out.getAbsolutePath() + "（" + out.length() + " B）";
+            } finally {
+                try {
+                    if (w != null) {
+                        w.close();
+                    }
+                } catch (Throwable t) {
+                }
+            }
         } catch (Throwable t) {
             return "导出失败：" + t;
         }

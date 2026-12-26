@@ -147,6 +147,7 @@ public class Ai {
         String content = "";
         String reasoning = "";
         HttpURLConnection c = null;
+        BufferedReader br = null;
         String err = null;
         try {
             JSONArray msgs = new JSONArray();
@@ -193,7 +194,7 @@ public class Ai {
                 err = "服务返回 HTTP " + code;
             } else {
                 InputStream in = c.getInputStream();
-                BufferedReader br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+                br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
                 String line;
                 while ((line = br.readLine()) != null) {
                     if (cancelled) {
@@ -247,14 +248,16 @@ public class Ai {
                         }
                     }
                 }
-                try {
-                    br.close();
-                } catch (Throwable t) {
-                }
             }
         } catch (Throwable t) {
             err = "网络或读取失败：" + shortMsg(t);
         } finally {
+            try {
+                if (br != null) {
+                    br.close();
+                }
+            } catch (Throwable t) {
+            }
             if (c != null) {
                 try {
                     c.disconnect();
@@ -336,6 +339,7 @@ public class Ai {
 
     public static String requestOnce(JSONArray msgs, StringBuilder reasoningOut) {
         HttpURLConnection c = null;
+        BufferedReader br = null;
         StringBuilder content = new StringBuilder();
         StringBuilder reasoning = new StringBuilder();
         try {
@@ -363,7 +367,7 @@ public class Ai {
                 throw new RuntimeException("服务返回 HTTP " + code);
             }
             InputStream in = c.getInputStream();
-            BufferedReader br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+            br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
             String line;
             while ((line = br.readLine()) != null) {
                 if (cancelled) {
@@ -406,10 +410,6 @@ public class Ai {
                     reasoning.append(dr);
                 }
             }
-            try {
-                br.close();
-            } catch (Throwable t) {
-            }
             if (reasoningOut != null) {
                 reasoningOut.append(reasoning.toString());
             }
@@ -419,6 +419,12 @@ public class Ai {
         } catch (Throwable t) {
             throw new RuntimeException("网络或读取失败：" + shortMsg(t));
         } finally {
+            try {
+                if (br != null) {
+                    br.close();
+                }
+            } catch (Throwable t) {
+            }
             if (c != null) {
                 try {
                     c.disconnect();

@@ -108,14 +108,23 @@ public class Backup {
             if (c.length() > MAX) {
                 continue;
             }
-            InputStream in = new FileInputStream(c);
-            zo.putNextEntry(new ZipEntry(nm));
-            byte[] b = new byte[8192];
-            int r;
-            while ((r = in.read(b)) > 0) {
-                zo.write(b, 0, r);
+            InputStream in = null;
+            try {
+                in = new FileInputStream(c);
+                zo.putNextEntry(new ZipEntry(nm));
+                byte[] b = new byte[8192];
+                int r;
+                while ((r = in.read(b)) > 0) {
+                    zo.write(b, 0, r);
+                }
+            } finally {
+                try {
+                    if (in != null) {
+                        in.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            in.close();
             zo.closeEntry();
             n++;
         }
@@ -195,9 +204,18 @@ public class Backup {
                     if (pf != null && !pf.exists()) {
                         pf.mkdirs();
                     }
-                    OutputStream o = new FileOutputStream(t);
-                    o.write(mg.getBytes("UTF-8"));
-                    o.close();
+                    OutputStream o = null;
+                    try {
+                        o = new FileOutputStream(t);
+                        o.write(mg.getBytes("UTF-8"));
+                    } finally {
+                        try {
+                            if (o != null) {
+                                o.close();
+                            }
+                        } catch (Throwable t4) {
+                        }
+                    }
                     skip++;
                     continue;
                 }
@@ -211,12 +229,21 @@ public class Backup {
                 if (pf != null && !pf.exists()) {
                     pf.mkdirs();
                 }
-                OutputStream o = new FileOutputStream(t);
-                int r;
-                while ((r = zi.read(b)) > 0) {
-                    o.write(b, 0, r);
+                OutputStream o = null;
+                try {
+                    o = new FileOutputStream(t);
+                    int r;
+                    while ((r = zi.read(b)) > 0) {
+                        o.write(b, 0, r);
+                    }
+                } finally {
+                    try {
+                        if (o != null) {
+                            o.close();
+                        }
+                    } catch (Throwable t5) {
+                    }
                 }
-                o.close();
                 put++;
             }
             zi.close();

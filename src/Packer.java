@@ -214,22 +214,36 @@ public class Packer {
     }
 
     static byte[] readEntry(String apk, String name) throws Throwable {
-        ZipFile zf = new ZipFile(apk);
-        ZipEntry e = zf.getEntry(name);
-        if (e == null) {
-            zf.close();
-            return null;
+        ZipFile zf = null;
+        InputStream in = null;
+        try {
+            zf = new ZipFile(apk);
+            ZipEntry e = zf.getEntry(name);
+            if (e == null) {
+                return null;
+            }
+            in = zf.getInputStream(e);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] b = new byte[65536];
+            int k;
+            while ((k = in.read(b)) > 0) {
+                bo.write(b, 0, k);
+            }
+            return bo.toByteArray();
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (zf != null) {
+                    zf.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        InputStream in = zf.getInputStream(e);
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] b = new byte[65536];
-        int k;
-        while ((k = in.read(b)) > 0) {
-            bo.write(b, 0, k);
-        }
-        in.close();
-        zf.close();
-        return bo.toByteArray();
     }
 
     static byte[] readAsset(String name) throws Throwable {
@@ -239,14 +253,23 @@ public class Packer {
         }
         File f = new File(Cfg.DIR, name);
         if (f.isFile()) {
-            FileInputStream in = new FileInputStream(f);
+            FileInputStream in = null;
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
-            int k;
-            while ((k = in.read(buf)) > 0) {
-                bo.write(buf, 0, k);
+            try {
+                in = new FileInputStream(f);
+                int k;
+                while ((k = in.read(buf)) > 0) {
+                    bo.write(buf, 0, k);
+                }
+            } finally {
+                try {
+                    if (in != null) {
+                        in.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            in.close();
             return bo.toByteArray();
         }
         return null;
@@ -296,10 +319,19 @@ public class Packer {
 
     static byte[] zipDir(File dir) throws Throwable {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        ZipOutputStream zo = new ZipOutputStream(bo);
-        walk(dir, dir, zo);
-        zo.close();
-        return bo.toByteArray();
+        ZipOutputStream zo = null;
+        try {
+            zo = new ZipOutputStream(bo);
+            walk(dir, dir, zo);
+            return bo.toByteArray();
+        } finally {
+            try {
+                if (zo != null) {
+                    zo.close();
+                }
+            } catch (Throwable t) {
+            }
+        }
     }
 
     static void walk(File base, File d, ZipOutputStream zo) throws Throwable {
@@ -315,13 +347,22 @@ public class Packer {
             String rel = fs[i].getAbsolutePath().substring(base.getAbsolutePath().length() + 1);
             ZipEntry e = new ZipEntry(rel.replace(File.separatorChar, '/'));
             zo.putNextEntry(e);
-            FileInputStream in = new FileInputStream(fs[i]);
-            byte[] b = new byte[16384];
-            int k;
-            while ((k = in.read(b)) > 0) {
-                zo.write(b, 0, k);
+            FileInputStream in = null;
+            try {
+                in = new FileInputStream(fs[i]);
+                byte[] b = new byte[16384];
+                int k;
+                while ((k = in.read(b)) > 0) {
+                    zo.write(b, 0, k);
+                }
+            } finally {
+                try {
+                    if (in != null) {
+                        in.close();
+                    }
+                } catch (Throwable t) {
+                }
             }
-            in.close();
             zo.closeEntry();
         }
     }
@@ -467,15 +508,30 @@ public class Packer {
     }
 
     static void copy(File a, File b) throws Throwable {
-        FileInputStream in = new FileInputStream(a);
-        FileOutputStream o = new FileOutputStream(b);
-        byte[] buf = new byte[65536];
-        int k;
-        while ((k = in.read(buf)) > 0) {
-            o.write(buf, 0, k);
+        FileInputStream in = null;
+        FileOutputStream o = null;
+        try {
+            in = new FileInputStream(a);
+            o = new FileOutputStream(b);
+            byte[] buf = new byte[65536];
+            int k;
+            while ((k = in.read(buf)) > 0) {
+                o.write(buf, 0, k);
+            }
+            o.flush();
+        } finally {
+            try {
+                if (o != null) {
+                    o.close();
+                }
+            } catch (Throwable t) {
+            }
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        o.flush();
-        o.close();
-        in.close();
     }
 }

@@ -96,15 +96,24 @@ public class Fs {
         try {
             File f = new File(path);
             if (f.isFile() && f.canRead() && f.length() <= 8 * 1024 * 1024) {
-                FileInputStream in = new FileInputStream(f);
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    bo.write(buf, 0, n);
+                FileInputStream in = null;
+                try {
+                    in = new FileInputStream(f);
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        bo.write(buf, 0, n);
+                    }
+                    return bo.toByteArray();
+                } finally {
+                    try {
+                        if (in != null) {
+                            in.close();
+                        }
+                    } catch (Throwable t) {
+                    }
                 }
-                in.close();
-                return bo.toByteArray();
             }
         } catch (Throwable t) {
         }

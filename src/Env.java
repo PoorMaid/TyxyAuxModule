@@ -108,12 +108,19 @@ public class Env {
             return cmdCache;
         }
         String r = "";
+        BufferedReader b = null;
         try {
-            BufferedReader b = new BufferedReader(new FileReader("/proc/self/cmdline"));
+            b = new BufferedReader(new FileReader("/proc/self/cmdline"));
             String s = b.readLine();
-            b.close();
             r = s == null ? "" : s.replace('\u0000', ' ').trim();
         } catch (Throwable t) {
+        } finally {
+            try {
+                if (b != null) {
+                    b.close();
+                }
+            } catch (Throwable t) {
+            }
         }
         if (r.length() == 0) {
             try {
