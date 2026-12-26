@@ -879,10 +879,19 @@ public class Bridge {
                 if (p0 != null && !p0.exists()) {
                     p0.mkdirs();
                 }
-                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-                fo.write(body, 0, rd);
-                fo.flush();
-                fo.close();
+                java.io.FileOutputStream fo = null;
+                try {
+                    fo = new java.io.FileOutputStream(f);
+                    fo.write(body, 0, rd);
+                    fo.flush();
+                } finally {
+                    try {
+                        if (fo != null) {
+                            fo.close();
+                        }
+                    } catch (Throwable t) {
+                    }
+                }
                 JSONObject o = new JSONObject();
                 o.put("ok", true);
                 o.put("name", f.getName());
@@ -1045,13 +1054,22 @@ public class Bridge {
         h.append("\r\n");
         OutputStream o = s.getOutputStream();
         o.write(h.toString().getBytes("UTF-8"));
-        java.io.FileInputStream fi = new java.io.FileInputStream(f);
-        byte[] buf = new byte[32768];
-        int n;
-        while ((n = fi.read(buf)) > 0) {
-            o.write(buf, 0, n);
+        java.io.FileInputStream fi = null;
+        try {
+            fi = new java.io.FileInputStream(f);
+            byte[] buf = new byte[32768];
+            int n;
+            while ((n = fi.read(buf)) > 0) {
+                o.write(buf, 0, n);
+            }
+        } finally {
+            try {
+                if (fi != null) {
+                    fi.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        fi.close();
         o.flush();
     }
 

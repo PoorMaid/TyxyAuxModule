@@ -158,15 +158,24 @@ public class Io {
                 }
             }
             if (!tmp.renameTo(f)) {
-                FileOutputStream f2 = new FileOutputStream(f);
-                f2.write(d);
-                f2.flush();
+                FileOutputStream f2 = null;
                 try {
-                    f2.getFD().sync();
-                } catch (Throwable t) {
+                    f2 = new FileOutputStream(f);
+                    f2.write(d);
+                    f2.flush();
+                    try {
+                        f2.getFD().sync();
+                    } catch (Throwable t) {
+                    }
+                } finally {
+                    try {
+                        if (f2 != null) {
+                            f2.close();
+                        }
+                    } catch (Throwable t) {
+                    }
+                    tmp.delete();
                 }
-                f2.close();
-                tmp.delete();
             }
             return f.exists() && f.length() == d.length;
         } catch (Throwable t) {
@@ -404,23 +413,31 @@ public class Io {
     }
 
     public static boolean saveUri(Activity a, Uri u, String text) {
+        OutputStream o = null;
         try {
-            OutputStream o = a.getContentResolver().openOutputStream(u, "wt");
+            o = a.getContentResolver().openOutputStream(u, "wt");
             if (o == null) {
                 return false;
             }
             o.write(text.getBytes("UTF-8"));
             o.flush();
-            o.close();
             return true;
         } catch (Throwable t) {
             return false;
+        } finally {
+            try {
+                if (o != null) {
+                    o.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 
     public static String readUri(Activity a, Uri u) {
+        InputStream in = null;
         try {
-            InputStream in = a.getContentResolver().openInputStream(u);
+            in = a.getContentResolver().openInputStream(u);
             if (in == null) {
                 return "";
             }
@@ -430,10 +447,16 @@ public class Io {
             while ((n = in.read(buf)) > 0) {
                 b.append(new String(buf, 0, n, "UTF-8"));
             }
-            in.close();
             return b.toString();
         } catch (Throwable t) {
             return "";
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
     }
 

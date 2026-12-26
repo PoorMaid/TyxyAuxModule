@@ -133,31 +133,49 @@ public class Sign {
 
     static byte[] readFile(File f) throws Throwable {
         byte[] b = new byte[(int) f.length()];
-        FileInputStream in = new FileInputStream(f);
+        FileInputStream in = null;
         int r = 0;
-        while (r < b.length) {
-            int k = in.read(b, r, b.length - r);
-            if (k <= 0) {
-                break;
+        try {
+            in = new FileInputStream(f);
+            while (r < b.length) {
+                int k = in.read(b, r, b.length - r);
+                if (k <= 0) {
+                    break;
+                }
+                r += k;
             }
-            r += k;
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        in.close();
         return b;
     }
 
     public static Key loadKeyFile(File f, String alias, String pass) throws Throwable {
         byte[] b = new byte[(int) f.length()];
-        FileInputStream in = new FileInputStream(f);
+        FileInputStream in = null;
         int r = 0;
-        while (r < b.length) {
-            int k = in.read(b, r, b.length - r);
-            if (k <= 0) {
-                break;
+        try {
+            in = new FileInputStream(f);
+            while (r < b.length) {
+                int k = in.read(b, r, b.length - r);
+                if (k <= 0) {
+                    break;
+                }
+                r += k;
             }
-            r += k;
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Throwable t) {
+            }
         }
-        in.close();
         return loadKey(b, alias, pass);
     }
 

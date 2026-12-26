@@ -300,11 +300,20 @@ public class Cfg {
                     r.close();
                 }
             }
-            java.io.FileOutputStream o = new java.io.FileOutputStream(f, true);
-            String t = (needNl ? "\n" : "") + (line == null ? "" : line) + "\n";
-            o.write(t.getBytes("UTF-8"));
-            o.flush();
-            o.close();
+            java.io.FileOutputStream o = null;
+            try {
+                o = new java.io.FileOutputStream(f, true);
+                String t = (needNl ? "\n" : "") + (line == null ? "" : line) + "\n";
+                o.write(t.getBytes("UTF-8"));
+                o.flush();
+            } finally {
+                try {
+                    if (o != null) {
+                        o.close();
+                    }
+                } catch (Throwable t) {
+                }
+            }
         } catch (Throwable t) {
         }
     }
