@@ -2,16 +2,16 @@
 
 跑在田园协议修改器容器里的 Xposed 模块。模块本身不装进系统，而是由主程序把 APK 内嵌进两个宿主，再在容器里对指定应用开作用域即可生效。免 root、不用 Magisk、不用 LSPosed。
 
-## 版本 v12.55
+## 版本 v12.73
 
-- 版本号 145 / 12.55，随主程序 3.36 与 32 内核 2.20 一起分发
-- 悬浮球改为挂宿主窗口：`onStop` / `onDestroy` 立即撤球，`onResume` 重建，位置保持；系统窗模式下每 3 秒核对前台是否仍是宿主
-- 关于页新增「官方网站」「联系邮箱」两行，可直接点开；没有对应应用时复制到剪贴板并提示
-- 容器内「立即刷新」会把本版本覆盖到所有空间
+- 版本号 163 / 12.73，随主程序 3.72 与 32 内核 2.44 一起分发
+- 配置表并发加锁收口：配置读写统一走带锁访问器，避免接口线程写配置与 Hook 线程读取值并发损坏表结构
+- Activity 恢复回调补齐与其它生命周期一致的外层兜底，任一段异常不再冒泡到 Hook 框架
+- 出站分片重组缓存收口：空分片移除条目、加锁同步、条数上限防死 socket 残留
 
 ## 下载
 
-[Releases](https://github.com/PoorMaid/TyxyAuxModule/releases) 取 `TyxyAuxModule-v12.55.apk`，附 `SHA256SUMS.txt`。整机安装请走主项目 [TyxyProtocolEditor](https://github.com/PoorMaid/TyxyProtocolEditor)，模块已内嵌，不需要单独装。
+[Releases](https://github.com/PoorMaid/TyxyAuxModule/releases) 取 `TyxyAuxModule-v12.73.apk`，附 `SHA256SUMS.txt`。整机安装请走主项目 [TyxyProtocolEditor](https://github.com/PoorMaid/TyxyProtocolEditor)，模块已内嵌，不需要单独装。
 
 ## 源码
 

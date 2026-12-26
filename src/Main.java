@@ -56,11 +56,14 @@ public class Main implements IXposedHookLoadPackage {
         } catch (Throwable tc) {
         }
         try {
-            if (!Scope.allowed(pkg)) {
-                Boot.log(pkg, "scope skip");
+            boolean ok = Scope.allowed(pkg);
+            Boot.log(pkg, (ok ? "scope ok · " : "scope skip · ") + Scope.why(pkg) + " · " + Scope.where()
+                    + " · uid=" + android.os.Process.myUid());
+            if (!ok) {
                 return;
             }
         } catch (Throwable ts) {
+            Boot.log(pkg, "scope 判定异常 " + ts);
         }
         try {
             if (!Cfg.safe && Boot.fatal(pkg) >= 3) {
@@ -69,6 +72,7 @@ public class Main implements IXposedHookLoadPackage {
             }
         } catch (Throwable t5) {
         }
+        final long tStart = System.currentTimeMillis();
         Boot.log(pkg, "begin" + (Cfg.safe ? " safe" : ""));
         try {
             Purify.load(pkg);
@@ -173,6 +177,12 @@ public class Main implements IXposedHookLoadPackage {
         } catch (Throwable tb) {
             Boot.log(pkg, "ball hook fail " + tb);
         }
+        try {
+            String bad = HookKit.badTop();
+            Boot.log(pkg, "done " + (System.currentTimeMillis() - tStart) + "ms"
+                    + (bad.length() == 0 ? "" : " · 失败点 " + bad));
+        } catch (Throwable tt) {
+        }
     }
 
     static void hookAll(Class<?> c, String name, XC_MethodHook h) {
@@ -233,6 +243,7 @@ public class Main implements IXposedHookLoadPackage {
         });
         hookAll(Activity.class, "onResume", new XC_MethodHook() {
             protected void afterHookedMethod(MethodHookParam param) {
+                try {
                 Object o = param.thisObject;
                 if (!(o instanceof Activity)) {
                     return;
@@ -270,6 +281,8 @@ public class Main implements IXposedHookLoadPackage {
                 try {
                     Purify.onShow(a);
                 } catch (Throwable t1) {
+                }
+                } catch (Throwable t) {
                 }
             }
         });

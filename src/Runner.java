@@ -81,6 +81,8 @@ public class Runner {
                 }
             }
         });
+        th.setDaemon(true);
+        th.setName("tyxy-runner");
         th.start();
     }
 
@@ -144,7 +146,7 @@ public class Runner {
         } else if ("toast".equals(c.op)) {
             final String mg = text(c);
             try {
-                Panel.H.post(new Runnable() {
+                Work.ui(new Runnable() {
                     public void run() {
                         try {
                             Panel.toast(mg);

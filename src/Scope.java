@@ -179,6 +179,33 @@ public class Scope {
         return false;
     }
 
+    public static String fp() {
+        try {
+            String v = xpValue();
+            if (v == null) {
+                return "无总表";
+            }
+            String t = v.trim();
+            if ("*".equals(t)) {
+                return "全放行";
+            }
+            if ("none".equals(t)) {
+                return "全拦";
+            }
+            String[] it = t.split(",");
+            int n = 0;
+            for (int i = 0; i < it.length; i++) {
+                if (it[i].trim().length() > 0) {
+                    n++;
+                }
+            }
+            int h = (t.hashCode() & 0xfffff);
+            return n + " 项/" + Integer.toHexString(h);
+        } catch (Throwable e) {
+            return "读不到";
+        }
+    }
+
     public static boolean allowed(String pkg) {
         if (pkg == null || pkg.length() == 0) {
             return true;
@@ -193,6 +220,37 @@ public class Scope {
             }
         }
         return false;
+    }
+
+    public static String why(String pkg) {
+        try {
+            String v = xpValue();
+            if (!restricted(pkg)) {
+                if (v == null || v.length() == 0) {
+                    return "总表空 -> 全放行";
+                }
+                if ("*".equals(v)) {
+                    return "总表=* 全放行";
+                }
+                if ("none".equals(v)) {
+                    return "总表=none 全拦";
+                }
+                boolean in = inList(v, pkg);
+                String[] it = v.split(",");
+                return "总表" + (in ? "命中" : "未命中") + " 共" + it.length + "项";
+            }
+            ArrayList<String> ls = get(pkg);
+            boolean me = false;
+            for (int i = 0; i < ls.size(); i++) {
+                if (SELF.equals(ls.get(i))) {
+                    me = true;
+                    break;
+                }
+            }
+            return "专属作用域" + ls.size() + "项" + (me ? " 含本模块" : " 不含本模块");
+        } catch (Throwable t) {
+            return "判定异常 " + t;
+        }
     }
 
     public static boolean set(String pkg, String module, boolean on) {
@@ -281,6 +339,123 @@ public class Scope {
         } catch (Throwable t) {
         }
         return out;
+    }
+
+    public static java.util.HashSet<String> installed() {
+        java.util.HashSet<String> out = new java.util.HashSet<String>();
+        try {
+            android.content.Context c = Res.ctx();
+            if (c == null) {
+                return out;
+            }
+            java.util.List<android.content.pm.ApplicationInfo> as =
+                    c.getPackageManager().getInstalledApplications(0);
+            for (int i = 0; i < as.size(); i++) {
+                out.add(as.get(i).packageName);
+            }
+        } catch (Throwable t) {
+        }
+        return out;
+    }
+
+    public static ArrayList<String> ghost() {
+        ArrayList<String> out = new ArrayList<String>();
+        java.util.HashSet<String> inst = installed();
+        if (inst.size() == 0) {
+            return out;
+        }
+        String v = xpValue();
+        if (v != null && v.length() > 0 && !"*".equals(v) && !"none".equals(v)) {
+            String[] a = v.split(",");
+            for (int i = 0; i < a.length; i++) {
+                String pk = a[i].trim();
+                int at = pk.indexOf('@');
+                if (at > 0) {
+                    pk = pk.substring(0, at);
+                }
+                if (pk.length() > 0 && !inst.contains(pk) && !out.contains(pk)) {
+                    out.add(pk);
+                }
+            }
+        }
+        File d = dir();
+        File[] fs = d == null ? null : d.listFiles();
+        if (fs != null) {
+            for (int i = 0; i < fs.length; i++) {
+                String n = fs[i].getName();
+                if (!n.endsWith(".txt") || fs[i].isDirectory()) {
+                    continue;
+                }
+                String pk = n.substring(0, n.length() - 4);
+                if (pk.length() > 0 && !inst.contains(pk) && !out.contains(pk)) {
+                    out.add(pk);
+                }
+            }
+        }
+        return out;
+    }
+
+    public static String prune() {
+        File f = xpFile();
+        if (!f.isFile()) {
+            return "没有作用域总表，不需要清理";
+        }
+        java.util.HashSet<String> inst = installed();
+        if (inst.size() == 0) {
+            return "读不到已装应用，先别清理";
+        }
+        ArrayList<String> ls = readLines(f);
+        StringBuilder sb = new StringBuilder();
+        int rm = 0;
+        for (int i = 0; i < ls.size(); i++) {
+            String line = ls.get(i).trim();
+            int k = line.indexOf('=');
+            if (k <= 0) {
+                if (line.length() > 0) {
+                    sb.append(line).append('\n');
+                }
+                continue;
+            }
+            String pk = line.substring(0, k).trim();
+            String val = line.substring(k + 1).trim();
+            if ("*".equals(val) || "none".equals(val) || val.length() == 0) {
+                sb.append(pk).append('=').append(val).append('\n');
+                continue;
+            }
+            String[] items = val.split(",");
+            StringBuilder keep = new StringBuilder();
+            for (int j = 0; j < items.length; j++) {
+                String it = items[j].trim();
+                if (it.length() == 0) {
+                    continue;
+                }
+                String base = it;
+                int at = base.indexOf('@');
+                if (at > 0) {
+                    base = base.substring(0, at);
+                }
+                if (!inst.contains(base)) {
+                    rm++;
+                    continue;
+                }
+                if (keep.length() > 0) {
+                    keep.append(',');
+                }
+                keep.append(it);
+            }
+            sb.append(pk).append('=').append(keep.toString()).append('\n');
+        }
+        if (rm == 0) {
+            return "作用域里没有失效的包，不用清";
+        }
+        try {
+            FileOutputStream o = new FileOutputStream(f, false);
+            o.write(sb.toString().getBytes("UTF-8"));
+            o.close();
+            return "已清掉 " + rm + " 个失效包名（这些包在本机没装）";
+        } catch (Throwable t) {
+            return "清理失败：" + t;
+        }
     }
 
     static boolean writeXp(ArrayList<String> list) {

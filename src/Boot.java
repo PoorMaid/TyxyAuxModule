@@ -20,7 +20,22 @@ public class Boot {
         }
     }
 
+    static java.util.HashMap<String, Long> lastAt = new java.util.HashMap<String, Long>();
+
     public static void log(String pkg, String step) {
+        try {
+            String key = (pkg == null ? "?" : pkg) + "|" + (step == null ? "" : step);
+            Long t0 = lastAt.get(key);
+            long nw = System.currentTimeMillis();
+            if (t0 != null && nw - t0.longValue() < 3000L) {
+                return;
+            }
+            if (lastAt.size() > 200) {
+                lastAt.clear();
+            }
+            lastAt.put(key, Long.valueOf(nw));
+        } catch (Throwable t) {
+        }
         File f = file();
         if (f == null) {
             return;

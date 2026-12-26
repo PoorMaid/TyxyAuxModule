@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
-import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -55,7 +54,14 @@ public class Panel {
     static boolean tickOn;
     static boolean scriptTickOn;
     static TextView scriptLog;
-    static final Handler H = new Handler(Looper.getMainLooper());
+    static TextView termLog;
+    static EditText termIn;
+    static ScrollView termSv;
+    static boolean termTickOn;
+    static boolean termFollow = true;
+    static boolean termTouch = false;
+    static boolean termManual = false;
+    static final Handler H = Work.H;
     static final StringBuilder logs = new StringBuilder();
 
     static EditText memV;
@@ -67,7 +73,7 @@ public class Panel {
     static EditText rp;
     static EditText spd;
 
-    static final String[] TN = {"首页", "内存", "数据", "文本", "状态", "脚本", "动作", "进程", "编辑", "资源", "钩子", "预设", "工具", "网络", "浏览", "触发", "总览", "净化", "文件", "脚本集", "MCP"};
+    static final String[] TN = {"首页", "内存", "数据", "文本", "状态", "脚本", "动作", "进程", "编辑", "资源", "钩子", "预设", "工具", "网络", "浏览", "触发", "总览", "净化", "文件", "脚本集", "MCP", "注入"};
     static final int T_HOME = 0;
     static final int T_MEM = 1;
     static final int T_BROWSE = 2;
@@ -89,6 +95,7 @@ public class Panel {
     static final int T_FS = 18;
     static final int T_PACK = 19;
     static final int T_MCP = 20;
+    static final int T_DIAG = 21;
     static boolean loopOn;
     static int loopMs = 1500;
     static EditText colorIn;
@@ -190,6 +197,10 @@ public class Panel {
         dropPanel();
         tickOn = false;
         scriptTickOn = false;
+        termTickOn = false;
+        termFollow = true;
+        termTouch = false;
+        termManual = false;
         sheet = null;
         body = null;
         ball = null;
@@ -253,6 +264,10 @@ public class Panel {
             d.addView(wrap, new FrameLayout.LayoutParams(-1, dp(480), Gravity.BOTTOM));
         } catch (Throwable t) {
             return;
+        }
+        try {
+            Win.remountAll();
+        } catch (Throwable tw) {
         }
         boolean guest = false;
         try {
@@ -1983,6 +1998,9 @@ public class Panel {
     }
 
     static void info(String title, String body) {
+        if (act == null) {
+            return;
+        }
         LinearLayout l = col();
         l.setPadding(dp(14), dp(8), dp(14), dp(6));
         TextView t = tv(body == null || body.length() == 0 ? "（空）" : body, 10, TXT);
@@ -2042,7 +2060,7 @@ public class Panel {
         body.removeAllViews();
         tabBar.removeAllViews();
         tabBar2.removeAllViews();
-        int[] main = {T_DESK, T_HOME, T_MCP, T_PUR, T_FS, T_MEM, T_BROWSE, T_TREE, T_TXT, T_STATUS};
+        int[] main = {T_DESK, T_HOME, T_MCP, T_PUR, T_FS, T_MEM, T_BROWSE, T_TREE, T_TXT, T_STATUS, T_DIAG};
         int[] more = {T_SCRIPT, T_PACK, T_AUTO, T_PROC, T_EDIT, T_RES, T_HOOK, T_PRE, T_TOOL, T_NET, T_TRIG};
         LinearLayout first = tabBar;
         TextView find = btn("找功能", new View.OnClickListener() {
@@ -2096,6 +2114,8 @@ public class Panel {
         foot.setText((Speed.paused ? "⏸ 已暂停 · " : (Speed.scale != 1.0 ? "x" + Speed.scale + " · " : "")) + (Mem.strong ? "强锁 " + Mem.strongMs + "ms · " : "") + "结果 " + Mem.addr.size() + " · 冻结 " + Mem.frozenCount() + " · 触发 " + Trig.onCount() + (Trig.running() ? " 开" : " 关") + " · 速度 x" + Speed.scale + " · 发包 " + (Net.outOn ? "通" : "停") + " · 录制 " + (Rec.on ? "开" : "关"));
         if (tab == T_DESK) {
             desk();
+        } else if (tab == T_DIAG) {
+            diag();
         } else if (tab == T_HOME) {
             home();
         } else if (tab == T_PUR) {
@@ -2192,7 +2212,8 @@ public class Panel {
             {"钩子", "钩子"}, {"改返回值", "钩子"}, {"类查询", "工具"}, {"免黑屏截屏", "工具"},
             {"取色", "工具"}, {"找图", "工具"}, {"备份", "工具"}, {"导入", "工具"},
             {"进程", "进程"}, {"球不出现", "进程"}, {"变速", "工具"}, {"教程", "工具"},
-            {"触发", "触发"}, {"定时任务", "触发"}, {"条件自动化", "触发"}, {"自动跑脚本", "触发"}
+            {"触发", "触发"}, {"定时任务", "触发"}, {"条件自动化", "触发"}, {"自动跑脚本", "触发"},
+            {"模块没生效", "注入"}, {"注入日志", "注入"}, {"作用域被拦", "注入"}, {"诊断", "注入"}
     };
 
     static int deskMode;
@@ -2261,7 +2282,7 @@ public class Panel {
     static void doExp() {
         final Activity a = act;
         toast("打包中…");
-        Thread t = new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final String r = Backup.export(a);
                 H.post(new Runnable() {
@@ -2283,8 +2304,6 @@ public class Panel {
                 });
             }
         }, "tyxy-exp");
-        t.setDaemon(true);
-        t.start();
     }
 
     static void impPick(final boolean merge) {
@@ -2393,7 +2412,7 @@ public class Panel {
             return;
         }
         toast(merge ? "并存导入中…" : "覆盖导入中…");
-        Thread t = new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final String r = Backup.imp(a, path, merge);
                 H.post(new Runnable() {
@@ -2414,8 +2433,6 @@ public class Panel {
                 });
             }
         }, "tyxy-imp");
-        t.setDaemon(true);
-        t.start();
     }
 
     static void copy(String txt, String what) {
@@ -2534,11 +2551,12 @@ public class Panel {
                     return;
                 }
                 final String u = Bridge.urlLocal() + "methods";
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         String out;
+                        java.net.HttpURLConnection c = null;
                         try {
-                            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                            c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
                             c.setRequestProperty("Authorization", "Bearer " + Bridge.pass());
                             c.setConnectTimeout(4000);
                             c.setReadTimeout(4000);
@@ -2555,15 +2573,19 @@ public class Panel {
                             }
                         } catch (Throwable t) {
                             out = "请求失败 " + t;
+                        } finally {
+                            if (c != null) {
+                                c.disconnect();
+                            }
                         }
                         final String o1 = out.length() > 1200 ? out.substring(0, 1200) : out;
-                        act.runOnUiThread(new Runnable() {
+                        Work.ui(new Runnable() {
                             public void run() {
                                 info("接口自测", o1);
                             }
                         });
                     }
-                }).start();
+                });
             }
         }), lp(0, dp(30), 1));
         body.addView(r4);
@@ -2809,7 +2831,7 @@ public class Panel {
         rm4.addView(btn(Root.state == Root.OK ? "root ✓" : "申请 root", new View.OnClickListener() {
             public void onClick(View v) {
                 toast("正在叫 root，第一次请在管理器里点允许");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         Root.ask();
                         Work.ui(new Runnable() {
@@ -2819,7 +2841,7 @@ public class Panel {
                             }
                         });
                     }
-                }, "tyxy-rootask").start();
+                }, "tyxy-rootask");
             }
         }), lp(0, dp(30), 1));
         rm4.addView(btn("一键申请", new View.OnClickListener() {
@@ -3496,7 +3518,7 @@ public class Panel {
         f2.addView(acc("一键：去广告 + 过校验", new View.OnClickListener() {
             public void onClick(View v) {
                 toast("正在配规则和校验直通…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         try {
                             Purify.load(shortPkg());
@@ -3527,7 +3549,7 @@ public class Panel {
                             });
                         }
                     }
-                }, "tyxy-one").start();
+                }, "tyxy-one");
             }
         }), lp(0, dp(32), 2));
         f2.addView(btn("恢复默认", new View.OnClickListener() {
@@ -3697,7 +3719,7 @@ public class Panel {
                         }
                         final double flo = Math.min(lo, hi);
                         final double fhi = Math.max(lo, hi);
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 final int cut = Mem.filterValue(flo, fhi, true);
                                 Work.ui(new Runnable() {
@@ -3707,7 +3729,7 @@ public class Panel {
                                     }
                                 });
                             }
-                        }, "tyxy-vfilter").start();
+                        }, "tyxy-vfilter");
                     }
                 });
             }
@@ -3740,7 +3762,7 @@ public class Panel {
                         }
                         final double flo = Math.min(lo, hi);
                         final double fhi = Math.max(lo, hi);
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 final int cut = Mem.filterValue(flo, fhi, false);
                                 Work.ui(new Runnable() {
@@ -3750,7 +3772,7 @@ public class Panel {
                                     }
                                 });
                             }
-                        }, "tyxy-vfilter2").start();
+                        }, "tyxy-vfilter2");
                     }
                 });
             }
@@ -3768,7 +3790,7 @@ public class Panel {
                 final int[] ts = {Mem.BYTE, Mem.SHORT, Mem.INT, Mem.LONG, Mem.FLOAT, Mem.DOUBLE};
                 new AlertDialog.Builder(act).setTitle("全部按这个类型重读值").setItems(nm, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, final int w) {
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 final int ok = Mem.retypeAll(ts[w]);
                                 Work.ui(new Runnable() {
@@ -3778,7 +3800,7 @@ public class Panel {
                                     }
                                 });
                             }
-                        }, "tyxy-retype").start();
+                        }, "tyxy-retype");
                     }
                 }).show();
             }
@@ -3828,7 +3850,7 @@ public class Panel {
             body.addView(acc("撤销上一步（这次 " + Mem.undoCount() + " 条，还能退 " + Mem.undoDepth() + " 步）", new View.OnClickListener() {
                 public void onClick(View v) {
                     toast("正在写回…");
-                    new Thread(new Runnable() {
+                    Work.run(new Runnable() {
                         public void run() {
                             final int ok = Mem.undoLast();
                             Work.ui(new Runnable() {
@@ -3838,14 +3860,14 @@ public class Panel {
                                 }
                             });
                         }
-                    }, "tyxy-undo").start();
+                    }, "tyxy-undo");
                 }
             }));
             if (Mem.undoDepth() > 1) {
                 body.addView(btn("一路退到底（共 " + Mem.undoDepth() + " 步）", new View.OnClickListener() {
                     public void onClick(View v) {
                         toast("正在全部写回…");
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 final int ok = Mem.undoAll();
                                 Work.ui(new Runnable() {
@@ -3855,7 +3877,7 @@ public class Panel {
                                     }
                                 });
                             }
-                        }, "tyxy-undoall").start();
+                        }, "tyxy-undoall");
                     }
                 }));
             }
@@ -3986,12 +4008,12 @@ public class Panel {
         qk.addView(btn("自检", new View.OnClickListener() {
             public void onClick(View v) {
                 toast("正在测读/写，别动…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final String r = Mem.selfTest();
                         Panel.toastUi("自检：" + r);
                     }
-                }, "tyxy-self").start();
+                }, "tyxy-self");
             }
         }), lp(0, dp(30), 1));
         qk.addView(btn("追写 " + Mem.fzFix, new View.OnClickListener() {
@@ -4190,7 +4212,7 @@ public class Panel {
                     return;
                 }
                 toast("正在存…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final int n = Mem.snapSaveWork();
                         Work.ui(new Runnable() {
@@ -4200,7 +4222,7 @@ public class Panel {
                             }
                         });
                     }
-                }, "tyxy-snapw").start();
+                }, "tyxy-snapw");
             }
         }), lp(0, dp(30), 1));
         wk.addView(btn(swork.length() > 0 ? ("恢复线索（" + swork + "）") : "恢复线索（还没有存档）", new View.OnClickListener() {
@@ -4210,7 +4232,7 @@ public class Panel {
                     return;
                 }
                 toast("正在恢复…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final int n = Mem.snapLoadWork();
                         Work.ui(new Runnable() {
@@ -4220,7 +4242,7 @@ public class Panel {
                             }
                         });
                     }
-                }, "tyxy-snapw2").start();
+                }, "tyxy-snapw2");
             }
         }), lp(0, dp(30), 1));
         body.addView(wk);
@@ -4310,7 +4332,7 @@ public class Panel {
                         toast("先写特征码");
                         return;
                     }
-                    new Thread(new Runnable() {
+                    Work.run(new Runnable() {
                         public void run() {
                             final int n = Mem.aob(pat);
                             H.post(new Runnable() {
@@ -4320,7 +4342,7 @@ public class Panel {
                                 }
                             });
                         }
-                    }).start();
+                    });
                     Rec.add("aob(\"" + pat + "\")");
                     tick();
                 }
@@ -4485,7 +4507,7 @@ public class Panel {
                 }
                 final long a = Mem.addrAt(0);
                 toast("指针扫描中");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final int n = Mem.ptrScan(a, 0x10000);
                         H.post(new Runnable() {
@@ -4495,7 +4517,7 @@ public class Panel {
                             }
                         });
                     }
-                }).start();
+                });
             }
         }), lp(0, dp(30), 1));
         body.addView(r7);
@@ -4806,7 +4828,7 @@ public class Panel {
         }), lp(0, dp(30), 1));
         rr2.addView(btn("去重", new View.OnClickListener() {
             public void onClick(View v) {
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final int cut = Mem.dedupeAddr();
                         Work.ui(new Runnable() {
@@ -4816,7 +4838,7 @@ public class Panel {
                             }
                         });
                     }
-                }, "tyxy-dedupe").start();
+                }, "tyxy-dedupe");
             }
         }), lp(0, dp(30), 1));
         rr2.addView(btn("冻结组", new View.OnClickListener() {
@@ -4857,7 +4879,7 @@ public class Panel {
                         if (nm.length() == 0) {
                             return;
                         }
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 final int n = Mem.snapSave(nm);
                                 Work.ui(new Runnable() {
@@ -4867,7 +4889,7 @@ public class Panel {
                                     }
                                 });
                             }
-                        }, "tyxy-snapsave").start();
+                        }, "tyxy-snapsave");
                     }
                 });
             }
@@ -4893,7 +4915,7 @@ public class Panel {
                                     return;
                                 }
                                 if (w2 == 4) {
-                                    new Thread(new Runnable() {
+                                    Work.run(new Runnable() {
                                         public void run() {
                                             final int n = Mem.snapLoad(nm);
                                             Work.ui(new Runnable() {
@@ -4903,12 +4925,12 @@ public class Panel {
                                                 }
                                             });
                                         }
-                                    }, "tyxy-snapload").start();
+                                    }, "tyxy-snapload");
                                     return;
                                 }
                                 final int mode = w2;
                                 toast("正在对比 " + nm + "，别动…");
-                                new Thread(new Runnable() {
+                                Work.run(new Runnable() {
                                     public void run() {
                                         final int kept = Mem.snapCompare(nm, mode);
                                         Work.ui(new Runnable() {
@@ -4918,7 +4940,7 @@ public class Panel {
                                             }
                                         });
                                     }
-                                }, "tyxy-snapcmp").start();
+                                }, "tyxy-snapcmp");
                             }
                         }).setNegativeButton("取消", null).show();
                     }
@@ -4951,7 +4973,7 @@ public class Panel {
                                 final double v = toD(str);
                                 Mem.batchStop = false;
                                 toast("开始改；要中途停就点旁边的「停批量」");
-                                new Thread(new Runnable() {
+                                Work.run(new Runnable() {
                                     public void run() {
                                         final int n = Mem.batch(from, to, op, v);
                                         Work.ui(new Runnable() {
@@ -4961,7 +4983,7 @@ public class Panel {
                                             }
                                         });
                                     }
-                                }, "tyxy-batch").start();
+                                }, "tyxy-batch");
                             }
                         });
                     }
@@ -5151,7 +5173,7 @@ public class Panel {
                     final int a0 = f0;
                     final int b0 = t0;
                     toast("正在逐条读…");
-                    new Thread(new Runnable() {
+                    Work.run(new Runnable() {
                         public void run() {
                             final int dead = Mem.pageDead(a0, b0);
                             final int cnt = b0 - a0;
@@ -5165,7 +5187,7 @@ public class Panel {
                                 }
                             });
                         }
-                    }, "tyxy-vfy").start();
+                    }, "tyxy-vfy");
                 }
             }), lp(0, dp(30), 1));
             vfr.addView(btn("清掉读不到的", new View.OnClickListener() {
@@ -5176,7 +5198,7 @@ public class Panel {
                         return;
                     }
                     toast("正在逐条查 " + n0 + " 条，稍等…");
-                    new Thread(new Runnable() {
+                    Work.run(new Runnable() {
                         public void run() {
                             long t0 = System.currentTimeMillis();
                             int dead = Mem.pruneDead();
@@ -5191,7 +5213,7 @@ public class Panel {
                                 }
                             });
                         }
-                    }, "tyxy-prune").start();
+                    }, "tyxy-prune");
                 }
             }), lp(0, dp(30), 1));
             body.addView(vfr);
@@ -5472,7 +5494,7 @@ public class Panel {
 
     static void engFilter(final boolean keep) {
         toast("筛一下…");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final int cut = Mem.filterEngine(keep);
                 Work.ui(new Runnable() {
@@ -5486,7 +5508,7 @@ public class Panel {
                     }
                 });
             }
-        }, "tyxy-engf").start();
+        }, "tyxy-engf");
     }
 
     static void valueDlg() {
@@ -5590,7 +5612,7 @@ public class Panel {
                             return;
                         }
                         toast("全内存找异或值，可能要几十秒…");
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 String err = "";
                                 final java.util.ArrayList<long[]> r;
@@ -5642,7 +5664,7 @@ public class Panel {
                                     }
                                 });
                             }
-                        }, "tyxy-xor").start();
+                        }, "tyxy-xor");
                     }
                 });
             }
@@ -5658,7 +5680,7 @@ public class Panel {
         new AlertDialog.Builder(act).setTitle("排序 " + Mem.addr.size() + " 条").setItems(it, new DialogInterface.OnClickListener() {
             public void onClick(final DialogInterface d, final int w) {
                 toast("排一下…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         Mem.sortResults(w);
                         Work.ui(new Runnable() {
@@ -5668,7 +5690,7 @@ public class Panel {
                             }
                         });
                     }
-                }, "tyxy-sort").start();
+                }, "tyxy-sort");
             }
         }).show();
     }
@@ -5830,12 +5852,12 @@ public class Panel {
                         final int op = sel[0];
                         final double a1 = toD(c1.getText().toString());
                         final double a2 = toD(c3.getText().toString());
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 final int n = op >= 4 ? Mem.countRange(a1, a2, op == 4) : Mem.countIf(op, a1);
                                 Panel.toastUi("符合条件的有 " + n + " 条（共 " + Mem.addr.size() + "）");
                             }
-                        }, "tyxy-cond").start();
+                        }, "tyxy-cond");
                     }
                 })
                 .setNeutralButton("直接写", new DialogInterface.OnClickListener() {
@@ -5845,7 +5867,7 @@ public class Panel {
                         final double a2 = toD(c3.getText().toString());
                         final double v = toD(c2.getText().toString());
                         toast("正在写，别动…");
-                        new Thread(new Runnable() {
+                        Work.run(new Runnable() {
                             public void run() {
                                 final int n = op >= 4 ? Mem.writeRange(a1, a2, v, op == 4) : Mem.writeIf(op, a1, v);
                                 Rec.add(op >= 4 ? ("writeRange(" + ops[op] + " " + Mem.fmt(a1) + "~" + Mem.fmt(a2) + ", " + Mem.fmt(v) + ")")
@@ -5857,7 +5879,7 @@ public class Panel {
                                     }
                                 });
                             }
-                        }, "tyxy-cond2").start();
+                        }, "tyxy-cond2");
                     }
                 }).setNegativeButton("取消", null).show();
     }
@@ -5875,7 +5897,7 @@ public class Panel {
         final double fMul = mul;
         final boolean fZero = zero > 0;
         toast("正在写给全部结果，别动…");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 int total = Mem.addr.size();
                 int ok;
@@ -5900,7 +5922,7 @@ public class Panel {
                     }
                 });
             }
-        }, "tyxy-editall").start();
+        }, "tyxy-editall");
     }
 
     static void memExport() {
@@ -5998,7 +6020,7 @@ public class Panel {
                     return;
                 }
                 final String path = fs.get(w);
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         int ok = 0;
                         int bad = 0;
@@ -6080,7 +6102,7 @@ public class Panel {
                             }
                         });
                     }
-                }, "tyxy-imp").start();
+                }, "tyxy-imp");
             }
         }).show();
     }
@@ -6187,7 +6209,7 @@ public class Panel {
 
     static void watch(final long p, final int t) {
         toast("盯 6 秒，别切走…");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 StringBuilder b = new StringBuilder();
                 for (int i = 0; i < 12; i++) {
@@ -6211,7 +6233,7 @@ public class Panel {
                     }
                 });
             }
-        }, "tyxy-watch").start();
+        }, "tyxy-watch");
     }
 
     static void typeDlg(final long p, final int cur) {
@@ -6596,7 +6618,7 @@ public class Panel {
                 }
                 final int dd = d;
                 toast("开始追 " + dd + " 层，等一会");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         Mem.ptrChain(t0, dd, 4096L);
                         Work.ui(new Runnable() {
@@ -6606,7 +6628,7 @@ public class Panel {
                             }
                         });
                     }
-                }, "tyxy-chain").start();
+                }, "tyxy-chain");
                 render();
             }
         });
@@ -7039,6 +7061,40 @@ public class Panel {
                     return;
                 }
                 scriptLog.setText(Vm.log());
+                H.postDelayed(this, 800);
+            }
+        }, 800);
+    }
+
+    static void sendTerm() {
+        if (termIn == null) {
+            return;
+        }
+        String s = termIn.getText().toString().trim();
+        if (s.length() == 0) {
+            return;
+        }
+        Vm.logln("> " + s);
+        Vm.runLine(s);
+        termIn.setText("");
+    }
+
+    static void termTick() {
+        if (termTickOn) {
+            return;
+        }
+        termTickOn = true;
+        H.postDelayed(new Runnable() {
+            public void run() {
+                if (!open || tab != T_PACK || termLog == null) {
+                    termTickOn = false;
+                    return;
+                }
+                termLog.setText(Vm.log());
+                if (termSv != null && termFollow && !termTouch && !termManual) {
+                    int h = termSv.getChildCount() > 0 ? termSv.getChildAt(0).getHeight() : 0;
+                    termSv.scrollTo(0, h);
+                }
                 H.postDelayed(this, 800);
             }
         }, 800);
@@ -8447,7 +8503,7 @@ static EditText trgName;
                 Work.run(new Runnable() {
                     public void run() {
                         final String r = Ocr.read();
-                        act.runOnUiThread(new Runnable() {
+                        Work.ui(new Runnable() {
                             public void run() {
                                 ask("识别结果", Ocr.url, r, new Done() {
                                     public void ok(String x) {
@@ -9936,6 +9992,10 @@ static EditText trgName;
         tabBar2 = null;
         head = null;
         foot = null;
+        try {
+            Win.releaseAll();
+        } catch (Throwable t) {
+        }
         act = null;
         dec = null;
         open = false;
@@ -9972,7 +10032,7 @@ static EditText trgName;
 
     static void nearbyDlg(final long p) {
         toast("在地址附近找数值…");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final java.util.ArrayList<long[]> ls = new java.util.ArrayList<long[]>();
                 ls.addAll(Mem.nearby(p, 256, Mem.INT));
@@ -9990,7 +10050,7 @@ static EditText trgName;
                     }
                 });
             }
-        }, "tyxy-near").start();
+        }, "tyxy-near");
     }
 
     static void showNear(final long p, final java.util.ArrayList<long[]> ls) {
@@ -10061,7 +10121,7 @@ static EditText trgName;
 
     static void hunt(final String[] words, final String tag) {
         toast("正在全内存找" + tag + "字段，可能要十几秒…");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 int a = Mem.strSearchMulti(words, false);
                 int b = Mem.strSearchMulti(words, true);
@@ -10074,7 +10134,7 @@ static EditText trgName;
                     }
                 });
             }
-        }, "tyxy-vip").start();
+        }, "tyxy-vip");
     }
 
     static String timeHelp(String s) {
@@ -10429,7 +10489,7 @@ static EditText trgName;
         r1.addView(btn("扫一遍", new View.OnClickListener() {
             public void onClick(View v) {
                 final Activity a = act;
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final int n = a == null ? 0 : Purify.sweep(a);
                         Panel.toastUi(n > 0 ? ("这次藏了 " + n + " 个") : "没命中，先加规则");
@@ -10439,7 +10499,7 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-pur").start();
+                }, "tyxy-pur");
             }
         }), lp(0, dp(32), 1));
         body.addView(r1);
@@ -10447,7 +10507,7 @@ static EditText trgName;
         body.addView(btn("记住这个弹窗 / 广告（点一下选特征）", new View.OnClickListener() {
             public void onClick(View v) {
                 final Activity a = act;
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final java.util.ArrayList<String[]> ls = Purify.suspects(a);
                         Work.ui(new Runnable() {
@@ -10456,7 +10516,7 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-pur2").start();
+                }, "tyxy-pur2");
             }
         }));
         body.addView(tv("选中的文字会变成一条「隐藏」规则，存盘后下次进这个应用自动生效。弹窗是图片或控件名的，用下面的「按类名」。", 10, SUB));
@@ -10622,7 +10682,7 @@ static EditText trgName;
         z.addView(acc("一键全开（喂饭）", new View.OnClickListener() {
             public void onClick(View v) {
                 toast("正在跑全部方案，十几秒…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         int a = Auth.applyAll(act);
                         int b = 0;
@@ -10657,7 +10717,7 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-all").start();
+                }, "tyxy-all");
             }
         }), lp(0, dp(32), 2));
         z.addView(btn(Auth.on ? "本地直通：开" : "本地直通：关", new View.OnClickListener() {
@@ -10675,7 +10735,7 @@ static EditText trgName;
         a1.addView(acc("扫描校验键", new View.OnClickListener() {
             public void onClick(View v) {
                 toast("正在读它的 shared_prefs…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final ArrayList<String[]> ls = Auth.scan(act);
                         Work.ui(new Runnable() {
@@ -10705,12 +10765,12 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-auth").start();
+                }, "tyxy-auth");
             }
         }), lp(0, dp(30), 1));
         a1.addView(btn("全改", new View.OnClickListener() {
             public void onClick(View v) {
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final int n = Auth.applyAll(act);
                         Work.ui(new Runnable() {
@@ -10720,7 +10780,7 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-auth2").start();
+                }, "tyxy-auth2");
             }
         }), lp(0, dp(30), 1));
         body.addView(a1);
@@ -10730,7 +10790,7 @@ static EditText trgName;
         a2.addView(acc("扫描库里的字段", new View.OnClickListener() {
             public void onClick(View v) {
                 toast("正在翻 databases…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final ArrayList<String[]> ls = Auth.dbScan(act);
                         Work.ui(new Runnable() {
@@ -10750,7 +10810,7 @@ static EditText trgName;
                                             return;
                                         }
                                         final String db = ls.get(w)[0];
-                                        new Thread(new Runnable() {
+                                        Work.run(new Runnable() {
                                             public void run() {
                                                 final int n = Auth.dbPatch(act, db);
                                                 Work.ui(new Runnable() {
@@ -10760,18 +10820,18 @@ static EditText trgName;
                                                     }
                                                 });
                                             }
-                                        }, "tyxy-db").start();
+                                        }, "tyxy-db");
                                     }
                                 }).show();
                             }
                         });
                     }
-                }, "tyxy-dbs").start();
+                }, "tyxy-dbs");
             }
         }), lp(0, dp(30), 1));
         a2.addView(btn("整库改", new View.OnClickListener() {
             public void onClick(View v) {
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         ArrayList<String[]> ls = Auth.dbScan(act);
                         ArrayList<String> dn = new ArrayList<String>();
@@ -10792,7 +10852,7 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-db2").start();
+                }, "tyxy-db2");
             }
         }), lp(0, dp(30), 1));
         body.addView(a2);
@@ -10801,7 +10861,7 @@ static EditText trgName;
         LinearLayout a3 = row();
         a3.addView(acc("扫含关键词的文件", new View.OnClickListener() {
             public void onClick(View v) {
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final ArrayList<String[]> ls = Auth.fileScan(act);
                         Work.ui(new Runnable() {
@@ -10828,12 +10888,12 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-fs").start();
+                }, "tyxy-fs");
             }
         }), lp(0, dp(30), 1));
         a3.addView(btn("全改", new View.OnClickListener() {
             public void onClick(View v) {
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         ArrayList<String[]> ls = Auth.fileScan(act);
                         int n = 0;
@@ -10848,7 +10908,7 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-fs2").start();
+                }, "tyxy-fs2");
             }
         }), lp(0, dp(30), 1));
         body.addView(a3);
@@ -10943,7 +11003,7 @@ static EditText trgName;
             toast("先写要搜的文字");
             return;
         }
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final int n = Mem.strSearch(t, wide);
                 H.post(new Runnable() {
@@ -10953,7 +11013,7 @@ static EditText trgName;
                     }
                 });
             }
-        }).start();
+        });
         Rec.add((wide ? "searchStr16(\"" : "searchStr(\"") + t + "\")");
         tick();
     }
@@ -10967,7 +11027,7 @@ static EditText trgName;
             }
             final double[] fv = vs;
             final int gap = (int) num(memB);
-            new Thread(new Runnable() {
+            Work.run(new Runnable() {
                 public void run() {
                     final int n = Mem.groupSearch(Mem.type, fv, gap);
                     H.post(new Runnable() {
@@ -10977,7 +11037,7 @@ static EditText trgName;
                         }
                     });
                 }
-            }).start();
+            });
             tick();
         } catch (Throwable t) {
             toast("格式不对，用 100;50;20");
@@ -10993,7 +11053,7 @@ static EditText trgName;
             final double y1 = Double.parseDouble(p[3].trim());
             final double z0 = Double.parseDouble(p[4].trim());
             final double z1 = Double.parseDouble(p[5].trim());
-            new Thread(new Runnable() {
+            Work.run(new Runnable() {
                 public void run() {
                     final int n = Mem.vecSearch(x0, x1, y0, y1, z0, z1);
                     H.post(new Runnable() {
@@ -11003,7 +11063,7 @@ static EditText trgName;
                         }
                     });
                 }
-            }).start();
+            });
             tick();
         } catch (Throwable t) {
             toast("格式不对，用 x1,x2,y1,y2,z1,z2");
@@ -11507,6 +11567,243 @@ static EditText trgName;
         }
     }
 
+    static String costText() {
+        try {
+            java.util.ArrayList<String> ls = Boot.tail(120);
+            StringBuilder all = new StringBuilder();
+            for (int i = 0; i < ls.size(); i++) {
+                all.append(ls.get(i)).append('\n');
+            }
+            String txt = all.toString();
+            java.util.ArrayList<String> got = new java.util.ArrayList<String>();
+            int p = 0;
+            while (true) {
+                int k = txt.indexOf("done ", p);
+                if (k < 0 || got.size() >= 5) {
+                    break;
+                }
+                int e = txt.indexOf("ms", k);
+                if (e < 0) {
+                    break;
+                }
+                String num = txt.substring(k + 5, e).trim();
+                try {
+                    got.add(String.valueOf(Integer.parseInt(num)) + " ms");
+                } catch (Throwable tn) {
+                }
+                p = e + 2;
+            }
+            if (got.size() == 0) {
+                return "";
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < got.size(); i++) {
+                if (i > 0) {
+                    sb.append(" / ");
+                }
+                sb.append(got.get(i));
+            }
+            return "最近注入耗时：" + sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    static String bootTailText(int n) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            java.util.ArrayList<String> ls = Boot.tail(n);
+            for (int i = 0; i < ls.size(); i++) {
+                sb.append(ls.get(i)).append('\n');
+            }
+        } catch (Throwable t) {
+            return "";
+        }
+        return sb.toString().trim();
+    }
+
+    static String diagText() {
+        String pk = "?";
+        try {
+            pk = act.getPackageName();
+        } catch (Throwable t) {
+        }
+        boolean ok = true;
+        String w;
+        try {
+            ok = Scope.allowed(pk);
+            w = Scope.why(pk);
+        } catch (Throwable t) {
+            w = "判定异常 " + t;
+        }
+        String en;
+        String al;
+        String sf;
+        String ft;
+        try {
+            en = Cfg.enabled ? "开" : "关";
+        } catch (Throwable t) {
+            en = "读不到";
+        }
+        try {
+            al = Cfg.allowPkg(pk) ? "命中" : "未命中";
+        } catch (Throwable t) {
+            al = "读不到";
+        }
+        try {
+            sf = Cfg.safe ? "是（hook 全跳过）" : "否";
+        } catch (Throwable t) {
+            sf = "读不到";
+        }
+        try {
+            ft = String.valueOf(Boot.fatal(pk));
+        } catch (Throwable t) {
+            ft = "?";
+        }
+        String hk;
+        try {
+            hk = "成功 " + HookKit.ok() + " · 失败 " + HookKit.bad();
+        } catch (Throwable t) {
+            hk = "读不到";
+        }
+        return "应用：" + pk + "\n"
+                + "模块：v" + vname() + "\n"
+                + "作用域：" + (ok ? "放行" : "拦下") + " · " + w + "\n"
+                + "作用域表：" + Scope.where() + "\n"
+                + "作用域指纹：" + Scope.fp() + "\n"
+                + "总开关：" + en + " · 白名单：" + al + "\n"
+                + "安全模式：" + sf + " · 失败次数：" + ft + "\n"
+                + "钩子：" + hk + " · 内存：" + Perf.mem() + "\n"
+                + (HookKit.bad() > 0 && HookKit.badTop().length() > 0 ? "失败点：" + HookKit.badTop() + "\n" : "")
+                + "悬浮球：" + Ball.state() + "\n"
+                + "线程：" + Perf.threads();
+    }
+
+    static String allowMe() {
+        try {
+            String pk = act.getPackageName();
+            File d = new File(android.os.Environment.getExternalStorageDirectory(), "LizardBox/scope");
+            if (!d.exists()) {
+                d.mkdirs();
+            }
+            File f = new File(d, pk.replace('/', '_') + ".txt");
+            java.util.ArrayList<String> ls = new java.util.ArrayList<String>();
+            if (f.isFile()) {
+                String[] raw = Cfg.read(f).split("\n");
+                for (int i = 0; i < raw.length; i++) {
+                    String t = raw[i].trim();
+                    if (t.length() > 0 && !t.startsWith("#")) {
+                        ls.add(t);
+                    }
+                }
+            }
+            boolean has = false;
+            for (int i = 0; i < ls.size(); i++) {
+                if ("com.tyxy.ga".equals(ls.get(i))) {
+                    has = true;
+                    break;
+                }
+            }
+            if (!has) {
+                ls.add("com.tyxy.ga");
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < ls.size(); i++) {
+                sb.append(ls.get(i)).append('\n');
+            }
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f, false);
+            o.write(sb.toString().getBytes("UTF-8"));
+            o.close();
+            return "已写好：" + f.getAbsolutePath() + "\n重启这个应用就生效（完全退出再打开）。";
+        } catch (Throwable t) {
+            return "写不进作用域文件：" + t + "\n可能没给存储权限，去系统设置给模块授权后重试。";
+        }
+    }
+
+    static void diag() {
+        body.addView(tv("注入诊断：模块到底有没有进这个应用、为什么被拦，看这里。", 10, SUB));
+        final TextView box = tv(diagText(), 11, TXT);
+        box.setPadding(dp(10), dp(8), dp(10), dp(8));
+        box.setBackground(box(0x66000000, 12, LINE));
+        body.addView(box);
+
+        String cost = costText();
+        if (cost.length() > 0) {
+            body.addView(tv(cost, 10, SUB));
+        }
+        body.addView(tv("最近注入日志（boot.txt 尾部 22 行）", 11, ACC));
+        String tl = bootTailText(22);
+        if (tl == null || tl.length() == 0) {
+            tl = "（还没有日志：重启一次目标应用再看）";
+        }
+        final TextView lg = tv(tl, 9, SUB);
+        lg.setPadding(dp(10), dp(8), dp(10), dp(8));
+        lg.setBackground(box(0x55000000, 12, LINE));
+        lg.setTypeface(android.graphics.Typeface.MONOSPACE);
+        body.addView(lg);
+
+        boolean blocked = false;
+        try {
+            blocked = !Scope.allowed(act.getPackageName());
+        } catch (Throwable t) {
+        }
+        if (blocked) {
+            body.addView(acc("一键放行：把本应用写进作用域", new View.OnClickListener() {
+                public void onClick(View v) {
+                    String m = allowMe();
+                    new android.app.AlertDialog.Builder(act).setTitle("已尝试放行").setMessage(m)
+                            .setPositiveButton("知道了", null).show();
+                    render();
+                }
+            }), new LinearLayout.LayoutParams(-1, dp(38)));
+        }
+        ArrayList<String> gh = new ArrayList<String>();
+        try {
+            gh = Scope.ghost();
+        } catch (Throwable t) {
+        }
+        body.addView(tv("作用域里写了但本机没装的包：" + gh.size() + " 个", 11, gh.size() > 0 ? 0xFFFFC24D : SUB));
+        if (gh.size() > 0) {
+            StringBuilder gs = new StringBuilder();
+            for (int i = 0; i < gh.size() && i < 12; i++) {
+                if (gs.length() > 0) {
+                    gs.append('\n');
+                }
+                gs.append(gh.get(i));
+            }
+            if (gh.size() > 12) {
+                gs.append("\n…还有 ").append(gh.size() - 12).append(" 个");
+            }
+            TextView gt = tv(gs.toString(), 9, SUB);
+            gt.setPadding(dp(10), dp(8), dp(10), dp(8));
+            gt.setBackground(box(0x55000000, 12, LINE));
+            gt.setTypeface(android.graphics.Typeface.MONOSPACE);
+            body.addView(gt);
+            body.addView(btn("清掉这些失效包名", new View.OnClickListener() {
+                public void onClick(View v) {
+                    String m = Scope.prune();
+                    new android.app.AlertDialog.Builder(act).setTitle("清理结果").setMessage(m)
+                            .setPositiveButton("知道了", null).show();
+                    render();
+                }
+            }), new LinearLayout.LayoutParams(-1, dp(36)));
+        }
+        LinearLayout r = row();
+        r.addView(acc("刷新", new View.OnClickListener() {
+            public void onClick(View v) {
+                render();
+            }
+        }), lp(0, dp(32), 1));
+        r.addView(btn("复制全部", new View.OnClickListener() {
+            public void onClick(View v) {
+                copy(diagText() + "\n----\n" + bootTailText(60), "注入诊断");
+            }
+        }), lp(0, dp(32), 1));
+        body.addView(r);
+        body.addView(tv("球没出来但这里显示「放行」：说明注入成功、只是界面没挂上，去首页点一下「重挂悬浮球」。", 10, SUB));
+        body.addView(tv("球出现在别的应用：这里看「应用」那一行是不是你以为的那个包名；容器里的多开副本共用同一套作用域。", 10, SUB));
+    }
+
     static void status() {
         Lock.load(act);
         body.addView(tv("快捷锁：把搜到的地址绑成开关，开=冻结在指定值，关=写成另一个值。", 10, SUB));
@@ -11663,7 +11960,7 @@ static EditText trgName;
                 }
             } catch (Throwable tw2) {
             }
-            Cfg.map.clear();
+            Cfg.clear();
             Cfg.enabled = true;
             Cfg.autostart = false;
             Cfg.allow = "*";
@@ -11689,7 +11986,7 @@ static EditText trgName;
     }
 
     static void diagOut() {
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final StringBuilder b = new StringBuilder();
                 String path = "";
@@ -11760,7 +12057,7 @@ static EditText trgName;
                     }
                 });
             }
-        }, "tyxy-diag").start();
+        }, "tyxy-diag");
     }
 
     static void bindAxis(String n) {
@@ -13112,7 +13409,7 @@ static EditText trgName;
             public void onClick(View v) {
                 final android.content.Context c = act;
                 toast("正在读安装包清单…");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         final java.util.ArrayList<String> ls = Res.apkEntries(Res.apkPath(c), "", 400);
                         Work.ui(new Runnable() {
@@ -13121,13 +13418,13 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-apk").start();
+                }, "tyxy-apk");
             }
         }), lp(0, dp(30), 1));
         r4b.addView(btn("挑模型/贴图", new View.OnClickListener() {
             public void onClick(View v) {
                 final android.content.Context c = act;
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         java.util.ArrayList<String> a = Res.apkEntries(Res.apkPath(c), "model", 300);
                         a.addAll(Res.apkEntries(Res.apkPath(c), "texture", 300));
@@ -13139,7 +13436,7 @@ static EditText trgName;
                             }
                         });
                     }
-                }, "tyxy-apk2").start();
+                }, "tyxy-apk2");
             }
         }), lp(0, dp(30), 1));
         body.addView(r4b);
@@ -13778,7 +14075,7 @@ static EditText trgName;
         }
         final String base = "http://127.0.0.1:" + Bridge.port();
         toast("开始自检：/ping → /login → /rpc → /status");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final StringBuilder sb = new StringBuilder();
                 String ck = null;
@@ -13821,14 +14118,14 @@ static EditText trgName;
                     }
                 });
             }
-        }, "tyxy-aichk").start();
+        }, "tyxy-aichk");
     }
 
     static void toastUi(final String s) {
         if (act == null) {
             return;
         }
-        act.runOnUiThread(new Runnable() {
+        Work.ui(new Runnable() {
             public void run() {
                 toast(s);
             }
@@ -13840,7 +14137,7 @@ static EditText trgName;
         if (a2 == null) {
             return;
         }
-        a2.runOnUiThread(new Runnable() {
+        Work.ui(new Runnable() {
             public void run() {
                 try {
                     android.widget.Toast.makeText(a2.getApplicationContext(), s, android.widget.Toast.LENGTH_SHORT).show();
@@ -13882,7 +14179,7 @@ static EditText trgName;
         if (!"1".equals(Cfg.get("packauto", "1"))) {
             return;
         }
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 try {
                     Seed.installIfNeeded();
@@ -13893,7 +14190,7 @@ static EditText trgName;
                     Crash.note("脚本集自启失败 " + t);
                 }
             }
-        }, "tyxy-pack").start();
+        }, "tyxy-pack");
     }
 
     static void packNew() {
@@ -14244,7 +14541,7 @@ static EditText trgName;
         packBusy = true;
         toast("打包中，几十秒");
         final byte[] icon = packIcon;
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 String res;
                 Throwable err = null;
@@ -14267,7 +14564,7 @@ static EditText trgName;
                     }
                 });
             }
-        }, "tyxy-pack-build").start();
+        }, "tyxy-pack-build");
     }
 
     static void packPage() {
@@ -14410,6 +14707,77 @@ static EditText trgName;
             }
         }), lp(-2, dp(32), 0));
         body.addView(pr4);
+
+        sec("终端 · 输出与命令");
+        body.addView(tv("脚本的 log / print 都在这里实时显示；下面输入一行命令点「发送」直接交给脚本解释器执行，ask() 会弹窗找你填路径或参数。", 10, SUB));
+
+        termSv = new ScrollView(act);
+        termLog = tv(Vm.log(), 9, SUB);
+        termLog.setTextIsSelectable(true);
+        termSv.addView(termLog, new LinearLayout.LayoutParams(-1, -2));
+        termSv.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View v, MotionEvent e) {
+                int a = e.getAction();
+                if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) {
+                    termTouch = true;
+                    termManual = true;
+                } else {
+                    termTouch = false;
+                }
+                return false;
+            }
+        });
+        termSv.setOnScrollChangeListener(new ScrollView.OnScrollChangeListener() {
+            public void onScrollChange(View v, int x, int y, int oldX, int oldY) {
+                ScrollView sv = (ScrollView) v;
+                if (sv.getChildCount() == 0) {
+                    return;
+                }
+                int content = sv.getChildAt(0).getHeight();
+                int gap = content - y - sv.getHeight();
+                boolean atBottom = gap <= dp(24);
+                termFollow = atBottom;
+                if (atBottom) {
+                    termManual = false;
+                }
+            }
+        });
+        body.addView(termSv, new LinearLayout.LayoutParams(-1, dp(150)));
+
+        LinearLayout ti = row();
+        termIn = inp("命令，例如 packList()", "", false);
+        ti.addView(termIn, lp(0, dp(32), 1));
+        ti.addView(acc("发送", new View.OnClickListener() {
+            public void onClick(View v) {
+                sendTerm();
+            }
+        }), lp(-2, dp(32), 0));
+        body.addView(ti);
+
+        LinearLayout tc = row();
+        tc.addView(btn("清日志", new View.OnClickListener() {
+            public void onClick(View v) {
+                Vm.clear();
+                if (termLog != null) {
+                    termLog.setText("");
+                }
+            }
+        }), lp(0, dp(28), 1));
+        tc.addView(btn("复制日志", new View.OnClickListener() {
+            public void onClick(View v) {
+                Io.copy(act, Vm.log());
+                toast("日志已复制");
+            }
+        }), lp(0, dp(28), 1));
+        tc.addView(btn("停止脚本", new View.OnClickListener() {
+            public void onClick(View v) {
+                Vm.stop = true;
+                Win.closeAll();
+                toast("已停止");
+            }
+        }), lp(0, dp(28), 1));
+        body.addView(tc);
+        termTick();
 
         sec("脚本能用的窗口函数");
         body.addView(tv("w = win(\"标题\", 240) 建窗；winText(w, \"字\")；winBtn(w, \"按钮\", \"要执行的代码\")；winSlider(w, \"名字\", 最小, 最大, 当前, \"代码\")；winSwitch(w, \"名字\", true, \"代码\")；winShow(w) / winHide(w) / winClose(w)；winClear(w)。回调里 V 是当前值，W 是窗口号。", 10, SUB));

@@ -75,8 +75,7 @@ public class Packer {
             r.add(new String[]{"模块上下文", "FAIL", one(t)});
         }
         try {
-            android.content.Context c = Res.ctx();
-            self = c == null ? "" : c.getApplicationInfo().sourceDir;
+            self = Self.ownApkPath();
             File f = self == null ? null : new File(self);
             boolean ok = f != null && f.isFile() && f.canRead();
             r.add(new String[]{"自身安装包", ok ? "OK" : "FAIL", (self == null ? "取不到路径" : self + " · " + (f != null && f.exists() ? size(f.length()) : "不存在"))});
@@ -116,22 +115,26 @@ public class Packer {
             r.add(new String[]{"工作目录", "FAIL", one(t)});
         }
         try {
+            byte[] pk8 = readAsset("ga.key");
+            byte[] cer = readAsset("ga.cer");
             byte[] p12 = readAsset("ga.p12");
             String how;
-            if (p12 != null && p12.length > 0) {
-                how = "包内 assets/ga.p12 · " + size(p12.length);
+            if (pk8 != null && pk8.length > 0 && cer != null && cer.length > 0) {
+                Sign.loadKeyDer(pk8, cer);
+                how = "DER 直读 · ga.key " + size(pk8.length) + " + ga.cer " + size(cer.length);
+            } else if (p12 != null && p12.length > 0) {
                 Sign.loadKey(p12, "ga", "gapass");
-                how = how + " · 能解开";
+                how = "包内 ga.p12 · " + size(p12.length) + " · 能解开";
             } else {
-                File lf = new File(Cfg.DIR, "ga.p12");
+                File lf = Self.ownKeyFile();
                 if (lf.isFile()) {
                     Sign.loadKeyFile(lf, "ga", "gapass");
                     how = "数据目录 ga.p12 · " + size(lf.length()) + " · 能解开";
                 } else {
-                    how = "两处都没有，装回官方包";
+                    how = "自身包和数据目录都没有，重装辅助模块";
                 }
             }
-            boolean ok = how.indexOf("能解开") >= 0;
+            boolean ok = how.indexOf("能解开") >= 0 || how.indexOf("DER") >= 0;
             r.add(new String[]{"签名密钥", ok ? "OK" : "FAIL", how});
         } catch (Throwable t) {
             r.add(new String[]{"签名密钥", "FAIL", one(t)});
@@ -175,10 +178,9 @@ public class Packer {
         StringBuilder b = new StringBuilder();
         b.append("失败：").append(one(t)).append("\n\n");
         try {
-            android.content.Context c = Res.ctx();
-            String self = c == null ? "" : c.getApplicationInfo().sourceDir;
+            String self = Self.ownApkPath();
             File sf = self == null ? null : new File(self);
-            b.append("自身包：").append(self == null ? "取不到" : self).append("\n  存在=").append(sf != null && sf.exists()).append(" 可读=").append(sf != null && sf.canRead()).append("\n");
+            b.append("自身模块包：").append(self == null ? "取不到" : self).append("\n  存在=").append(sf != null && sf.exists()).append(" 可读=").append(sf != null && sf.canRead()).append("\n");
             File d = Cfg.DIR;
             b.append("工作目录：").append(d == null ? "null" : d.getAbsolutePath()).append("\n  存在=").append(d != null && d.exists()).append(" 可写=").append(d != null && d.canWrite()).append(" 剩余=").append(d == null ? "-" : free(d.getAbsolutePath())).append("\n");
             String od = "";
@@ -192,6 +194,7 @@ public class Packer {
             }
             boolean box = false;
             try {
+                android.content.Context c = Res.ctx();
                 box = Mode.isBox(c);
             } catch (Throwable t3) {
             }
@@ -230,18 +233,23 @@ public class Packer {
     }
 
     static byte[] readAsset(String name) throws Throwable {
-        if (Res.ctx() == null) {
-            return null;
+        byte[] b = Self.asset(name);
+        if (b != null) {
+            return b;
         }
-        InputStream in = Res.ctx().getAssets().open(name);
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        int k;
-        while ((k = in.read(b)) > 0) {
-            bo.write(b, 0, k);
+        File f = new File(Cfg.DIR, name);
+        if (f.isFile()) {
+            FileInputStream in = new FileInputStream(f);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int k;
+            while ((k = in.read(buf)) > 0) {
+                bo.write(buf, 0, k);
+            }
+            in.close();
+            return bo.toByteArray();
         }
-        in.close();
-        return bo.toByteArray();
+        return null;
     }
 
     public static Bitmap square(Bitmap src, int size) {
@@ -354,10 +362,10 @@ public class Packer {
         if (Res.ctx() == null) {
             throw new RuntimeException("模块还没起来");
         }
-        String self = Res.ctx().getApplicationInfo().sourceDir;
-        tr("自身安装包 " + self);
+        String self = Self.ownApkPath();
+        tr("自身模块安装包 " + self);
         if (self == null || !new File(self).isFile()) {
-            throw new Err("找不到自己的安装包：" + self, null);
+            throw new Err("找不到辅助模块自己的安装包：" + self + "（打包基座必须是辅助自身模块，不是作用域应用）", null);
         }
         Pack.P pp = Pack.byId(packId);
         if (pp == null) {
@@ -387,15 +395,24 @@ public class Packer {
         cfg.append("\"hide\": ").append(hide ? 1 : 0).append(", ");
         cfg.append("\"ver\": \"").append(verName).append("\"}");
         ex.put("assets/seed.cfg", cfg.toString().getBytes("UTF-8"));
+        byte[] pk8 = readAsset("ga.key");
+        byte[] cer = readAsset("ga.cer");
         byte[] p12 = readAsset("ga.p12");
         Sign.Key k;
-        if (p12 != null) {
+        if (pk8 != null && pk8.length > 0 && cer != null && cer.length > 0) {
+            k = Sign.loadKeyDer(pk8, cer);
+            ex.put("assets/ga.key", pk8);
+            ex.put("assets/ga.cer", cer);
+            if (p12 != null) {
+                ex.put("assets/ga.p12", p12);
+            }
+        } else if (p12 != null) {
             k = Sign.loadKey(p12, "ga", "gapass");
             ex.put("assets/ga.p12", p12);
         } else {
-            File local = new File(Cfg.DIR, "ga.p12");
+            File local = Self.ownKeyFile();
             if (!local.isFile()) {
-                throw new RuntimeException("缺签名密钥，装回官方包再打包");
+                throw new RuntimeException("缺签名密钥，重装辅助模块再打包");
             }
             k = Sign.loadKeyFile(local, "ga", "gapass");
             k.cert.checkValidity();

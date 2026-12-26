@@ -6,7 +6,6 @@ import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
-import android.os.Looper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -21,7 +20,7 @@ import de.robv.android.xposed.XposedBridge;
 
 public class Ball {
 
-    static final Handler H = new Handler(Looper.getMainLooper());
+    static final Handler H = Work.H;
 
     static View view;
     static TextView label;
@@ -32,6 +31,7 @@ public class Ball {
     static String last = "";
     static String pkg = "";
     static long shownAt;
+    static int ghostN;
     static java.lang.ref.WeakReference<Activity> host;
     static int lx;
     static int ly;
@@ -108,6 +108,12 @@ public class Ball {
                     }
                     Activity h = host == null ? null : host.get();
                     if (h == o) {
+                        try {
+                            if (Panel.isOpen() && Panel.act() == o) {
+                                Panel.close();
+                            }
+                        } catch (Throwable tp) {
+                        }
                         hide();
                     }
                 } catch (Throwable t) {
@@ -187,13 +193,59 @@ public class Ball {
         }
     }
 
+    static Activity topResumed() {
+        try {
+            Class<?> at = Class.forName("android.app.ActivityThread");
+            Object th = at.getDeclaredMethod("currentActivityThread", new Class[0]).invoke(null);
+            if (th == null) {
+                return null;
+            }
+            java.lang.reflect.Field f = at.getDeclaredField("mActivities");
+            f.setAccessible(true);
+            Object m = f.get(th);
+            if (!(m instanceof java.util.Map)) {
+                return null;
+            }
+            java.util.Map<?, ?> mp = (java.util.Map<?, ?>) m;
+            for (Object rec : mp.values()) {
+                try {
+                    java.lang.reflect.Field fa = rec.getClass().getDeclaredField("activity");
+                    fa.setAccessible(true);
+                    Object v = fa.get(rec);
+                    if (!(v instanceof Activity)) {
+                        continue;
+                    }
+                    Activity ac = (Activity) v;
+                    if (ac.isFinishing()) {
+                        continue;
+                    }
+                    boolean paused = false;
+                    try {
+                        java.lang.reflect.Field fp = rec.getClass().getDeclaredField("paused");
+                        fp.setAccessible(true);
+                        paused = fp.getBoolean(rec);
+                    } catch (Throwable tp) {
+                        paused = false;
+                    }
+                    if (!paused) {
+                        return ac;
+                    }
+                } catch (Throwable t) {
+                }
+            }
+            return null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static void probe(final String p) {
         H.postDelayed(new Runnable() {
             public void run() {
                 try {
-                    Object o = topAct();
-                    if (o instanceof Activity) {
-                        show((Activity) o, p);
+                    Activity o = topResumed();
+                    if (o != null) {
+                        show(o, p);
                     }
                 } catch (Throwable t) {
                     last = "探测 " + t;
@@ -603,8 +655,32 @@ public class Ball {
         }
     }
 
+    static int idleN;
+    static boolean resProven;
+
     static void keep() {
         try {
+            if (on && view != null) {
+                boolean att = false;
+                try {
+                    att = view.isAttachedToWindow();
+                } catch (Throwable tg) {
+                    att = false;
+                }
+                if (att) {
+                    ghostN = 0;
+                } else {
+                    ghostN++;
+                    if (ghostN >= 2) {
+                        ghostN = 0;
+                        Activity g = cur();
+                        hide();
+                        if (g != null) {
+                            show(g, pkg);
+                        }
+                    }
+                }
+            }
             if (host != null && view != null) {
                 Activity h = host.get();
                 if (h == null || h.isFinishing()) {
@@ -625,6 +701,21 @@ public class Ball {
             }
             if (view == null || dragging || !view.isAttachedToWindow()) {
                 return;
+            }
+            try {
+                Activity res = topResumed();
+                if (res != null) {
+                    resProven = true;
+                    idleN = 0;
+                } else if (resProven) {
+                    idleN++;
+                    if (idleN >= 8) {
+                        idleN = 0;
+                        hide();
+                        return;
+                    }
+                }
+            } catch (Throwable ti) {
             }
             Activity a = cur();
             if (a == null) {
@@ -661,7 +752,7 @@ public class Ball {
                 }
             }
             long now = System.currentTimeMillis();
-            if (now - lastBeat > 3000) {
+            if (now - lastBeat > 12000) {
                 lastBeat = now;
                 try {
                     Cfg.save("inj_ball.ts", String.valueOf(now));
@@ -812,6 +903,20 @@ public class Ball {
     static void tap() {
         try {
             closeMenu();
+            boolean zombie = false;
+            try {
+                zombie = view == null || !view.isAttachedToWindow();
+            } catch (Throwable tz) {
+                zombie = true;
+            }
+            if (zombie) {
+                last = "点球：球是僵尸态，已重建";
+                hide();
+                Activity tz2 = cur();
+                if (tz2 != null) {
+                    show(tz2, pkg);
+                }
+            }
             if (host != null && host.get() == null) {
                 hide();
                 Activity t0 = cur();
@@ -1084,14 +1189,27 @@ public class Ball {
                 wm.removeView(view);
             }
         } catch (Throwable t) {
+            try {
+                if (view != null) {
+                    view.setVisibility(View.GONE);
+                }
+            } catch (Throwable t1) {
+            }
+            last = "球移除失败 " + t;
         }
+        wm = null;
         if (deco && view != null) {
             try {
-                ViewGroup p = (ViewGroup) view.getParent();
+                ViewGroup p = view.getParent() instanceof ViewGroup ? (ViewGroup) view.getParent() : null;
                 if (p != null) {
                     p.removeView(view);
+                    p.postInvalidate();
                 }
             } catch (Throwable t2) {
+                try {
+                    view.setVisibility(View.GONE);
+                } catch (Throwable t3) {
+                }
             }
         }
         view = null;

@@ -18,9 +18,10 @@ public class Work {
     static final int MAXQ = 96;
     static final AtomicInteger SEQ = new AtomicInteger(1);
     static ThreadPoolExecutor EX = build(3);
+    static ThreadPoolExecutor IOEX = build(1);
 
     static ThreadPoolExecutor build(int core) {
-        return new ThreadPoolExecutor(core, core, 30L, TimeUnit.SECONDS,
+        ThreadPoolExecutor ex = new ThreadPoolExecutor(core, core, 30L, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<Runnable>(), new ThreadFactory() {
                     public Thread newThread(Runnable r) {
                         Thread t = new Thread(r, "tyxy-work-" + SEQ.getAndIncrement());
@@ -29,6 +30,8 @@ public class Work {
                         return t;
                     }
                 }, new ThreadPoolExecutor.AbortPolicy());
+        ex.allowCoreThreadTimeOut(true);
+        return ex;
     }
 
     public static String levelName() {
@@ -48,6 +51,14 @@ public class Work {
             lv = 1;
         }
         CORE = LV_CORE[lv];
+        try {
+            ThreadPoolExecutor old = EX;
+            EX = build(CORE);
+            if (old != null) {
+                old.shutdown();
+            }
+        } catch (Throwable t) {
+        }
     }
 
     public static void setLevel(int i) {
@@ -71,7 +82,7 @@ public class Work {
     public static void nextLevel() {
         setLevel((lv + 1) % LV.length);
     }
-    static final Handler H = new Handler(Looper.getMainLooper());
+    public static final Handler H = new Handler(Looper.getMainLooper());
 
     public static int busy() {
         try {
@@ -103,23 +114,68 @@ public class Work {
         return false;
     }
 
-    public static void run(final Runnable r) {
+    public static void run(final Runnable r, final String tag) {
         full();
         try {
             EX.execute(new Runnable() {
                 public void run() {
+                    Thread ct = Thread.currentThread();
+                    String old = ct.getName();
+                    if (tag != null && tag.length() > 0) {
+                        ct.setName(tag);
+                    }
                     try {
                         r.run();
                     } catch (Throwable t) {
                         try {
-                            Panel.log("后台出错 " + t);
+                            Panel.log("后台出错 " + tag + " " + t);
                         } catch (Throwable t2) {
                         }
+                    } finally {
+                        ct.setName(old);
                     }
                 }
             });
         } catch (Throwable t) {
         }
+    }
+
+    public static void run(final Runnable r) {
+        run(r, null);
+    }
+
+    public static void bg(final Runnable r) {
+        run(r, null);
+    }
+
+    public static void io(final Runnable r, final String tag) {
+        full();
+        try {
+            IOEX.execute(new Runnable() {
+                public void run() {
+                    Thread ct = Thread.currentThread();
+                    String old = ct.getName();
+                    if (tag != null && tag.length() > 0) {
+                        ct.setName(tag);
+                    }
+                    try {
+                        r.run();
+                    } catch (Throwable t) {
+                        try {
+                            Panel.log("IO 出错 " + tag + " " + t);
+                        } catch (Throwable t2) {
+                        }
+                    } finally {
+                        ct.setName(old);
+                    }
+                }
+            });
+        } catch (Throwable t) {
+        }
+    }
+
+    public static void io(final Runnable r) {
+        io(r, null);
     }
 
     public static void ui(final Runnable r) {

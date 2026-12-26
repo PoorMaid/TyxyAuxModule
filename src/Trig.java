@@ -243,6 +243,7 @@ public class Trig {
                 loop();
             }
         }, "tyxy-trig");
+        th.setDaemon(true);
         th.start();
     }
 
@@ -557,7 +558,7 @@ public class Trig {
         final ArrayList<String> out = new ArrayList<String>();
         final boolean[] done = new boolean[]{false};
         try {
-            Panel.H.post(new Runnable() {
+            Work.ui(new Runnable() {
                 public void run() {
                     try {
                         android.view.View root = a.findViewById(android.R.id.content);

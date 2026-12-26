@@ -9,7 +9,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -48,7 +47,7 @@ public class Home extends Activity {
     static int C_DIM = 0xFF16232E;
     static int C_LINE = 0xFF23323E;
 
-    final Handler H = new Handler(Looper.getMainLooper());
+    final Handler H = Work.H;
     LinearLayout body;
     LinearLayout bar;
     ScrollView scroll;
@@ -825,7 +824,7 @@ public class Home extends Activity {
 
     void doExp() {
         toast("打包中…");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final String r = Backup.export(Home.this);
                 H.post(new Runnable() {
@@ -839,7 +838,7 @@ public class Home extends Activity {
                     }
                 });
             }
-        }, "tyxy-home-exp").start();
+        }, "tyxy-home-exp");
     }
 
     void impPick(final boolean merge) {
@@ -873,7 +872,7 @@ public class Home extends Activity {
 
     void doImp(final String path, final boolean merge) {
         toast("导入中…");
-        new Thread(new Runnable() {
+        Work.run(new Runnable() {
             public void run() {
                 final String r = Backup.imp(Home.this, path, merge);
                 H.post(new Runnable() {
@@ -889,7 +888,7 @@ public class Home extends Activity {
                     }
                 });
             }
-        }, "tyxy-home-imp").start();
+        }, "tyxy-home-imp");
     }
 
     String uiGet(String key, String def) {
@@ -1071,7 +1070,7 @@ public class Home extends Activity {
         p3.addView(b(Root.state == Root.OK ? "Root ✓" : "Root", new View.OnClickListener() {
             public void onClick(View v) {
                 toast("正在叫 root，第一次请在管理器里点允许");
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         Root.ask();
                         Work.ui(new Runnable() {
@@ -1081,7 +1080,7 @@ public class Home extends Activity {
                             }
                         });
                     }
-                }, "tyxy-rootask").start();
+                }, "tyxy-rootask");
             }
         }), lp(0, dp(30), 1));
         body.addView(p3);
@@ -1297,11 +1296,12 @@ public class Home extends Activity {
                     toast("接口没开");
                     return;
                 }
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         String r;
+                        java.net.HttpURLConnection c = null;
                         try {
-                            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(Bridge.urlLocal() + "methods").openConnection();
+                            c = (java.net.HttpURLConnection) new java.net.URL(Bridge.urlLocal() + "methods").openConnection();
                             c.setConnectTimeout(3000);
                             c.setReadTimeout(3000);
                             c.setRequestProperty("Authorization", "Bearer " + Bridge.pass());
@@ -1315,24 +1315,29 @@ public class Home extends Activity {
                             r = "HTTP " + code + " · " + (n > 0 ? new String(buf, 0, n, "UTF-8") : "空");
                         } catch (Throwable t) {
                             r = "连不上：" + t;
+                        } finally {
+                            if (c != null) {
+                                c.disconnect();
+                            }
                         }
                         final String rr = r;
-                        runOnUiThread(new Runnable() {
+                        Work.ui(new Runnable() {
                             public void run() {
                                 info("接口自测", rr + "\n\n地址 " + Bridge.urlLocal() + "\n口令 " + Bridge.pass());
                             }
                         });
                     }
-                }).start();
+                }, "tyxy-api-self");
             }
         }), lp(0, dp(30), 1));
         ai3.addView(b("方法清单", new View.OnClickListener() {
             public void onClick(View v) {
-                new Thread(new Runnable() {
+                Work.run(new Runnable() {
                     public void run() {
                         String r;
+                        java.net.HttpURLConnection c = null;
                         try {
-                            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(Bridge.urlLocal() + "methods").openConnection();
+                            c = (java.net.HttpURLConnection) new java.net.URL(Bridge.urlLocal() + "methods").openConnection();
                             c.setConnectTimeout(3000);
                             c.setReadTimeout(3000);
                             c.setRequestProperty("Authorization", "Bearer " + Bridge.pass());
@@ -1347,15 +1352,19 @@ public class Home extends Activity {
                             r = new String(bo.toByteArray(), "UTF-8");
                         } catch (Throwable t) {
                             r = "拿不到：" + t;
+                        } finally {
+                            if (c != null) {
+                                c.disconnect();
+                            }
                         }
                         final String rr = r;
-                        runOnUiThread(new Runnable() {
+                        Work.ui(new Runnable() {
                             public void run() {
                                 info("可用方法", rr);
                             }
                         });
                     }
-                }).start();
+                }, "tyxy-methods");
             }
         }), lp(-2, dp(30), 0));
         body.addView(ai3);

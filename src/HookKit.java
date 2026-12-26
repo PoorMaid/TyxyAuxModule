@@ -10,6 +10,7 @@ public class HookKit {
     public static ClassLoader cl;
     static int ok;
     static int bad;
+    static final java.util.ArrayList<String> badTags = new java.util.ArrayList<String>();
 
     public static int ok() {
         return ok;
@@ -22,6 +23,7 @@ public class HookKit {
     public static void load(String text) {
         ok = 0;
         bad = 0;
+        badTags.clear();
         if (text == null) {
             return;
         }
@@ -34,6 +36,7 @@ public class HookKit {
             String[] p = s.split("#");
             if (p.length < 2) {
                 bad++;
+                mark(s);
                 continue;
             }
             String cn = p[0].trim();
@@ -45,10 +48,54 @@ public class HookKit {
                 ok++;
             } catch (Throwable t) {
                 bad++;
+                mark(cn + "#" + mn);
                 Runner.log("钩子失败 " + cn + "#" + mn + " " + t);
             }
         }
         Runner.log("钩子载入 成功 " + ok + " 失败 " + bad);
+    }
+
+    static void mark(String tag) {
+        try {
+            if (tag == null || tag.length() == 0) {
+                return;
+            }
+            if (badTags.size() < 24) {
+                badTags.add(tag);
+            }
+        } catch (Throwable t) {
+        }
+    }
+
+    public static String badTop() {
+        try {
+            if (badTags.isEmpty()) {
+                return "";
+            }
+            java.util.LinkedHashMap<String, Integer> c = new java.util.LinkedHashMap<String, Integer>();
+            for (int i = 0; i < badTags.size(); i++) {
+                String k = badTags.get(i);
+                Integer n = c.get(k);
+                c.put(k, Integer.valueOf(n == null ? 1 : n.intValue() + 1));
+            }
+            StringBuilder sb = new StringBuilder();
+            int shown = 0;
+            for (java.util.Iterator<String> it = c.keySet().iterator(); it.hasNext() && shown < 3; ) {
+                String k = it.next();
+                if (shown > 0) {
+                    sb.append(" · ");
+                }
+                sb.append(k);
+                int n = c.get(k).intValue();
+                if (n > 1) {
+                    sb.append('×').append(n);
+                }
+                shown++;
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     static void hook(Class<?> c, String m, final String mode) {
