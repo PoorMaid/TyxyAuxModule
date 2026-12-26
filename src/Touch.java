@@ -205,34 +205,38 @@ public class Touch {
         }
         H.post(new Runnable() {
             public void run() {
-                View v = root;
-                if (v == null) {
-                    return;
+                try {
+                    View v = root;
+                    if (v == null) {
+                        return;
+                    }
+                    int[] loc = new int[2];
+                    v.getLocationOnScreen(loc);
+                    long t = SystemClock.uptimeMillis();
+                    int dur = hold < 40 ? 40 : hold;
+                    MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[n];
+                    MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[n];
+                    for (int i = 0; i < n; i++) {
+                        pp[i] = new MotionEvent.PointerProperties();
+                        pp[i].id = i;
+                        pp[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+                        pc[i] = new MotionEvent.PointerCoords();
+                        pc[i].x = xs[i] - loc[0];
+                        pc[i].y = ys[i] - loc[1];
+                        pc[i].pressure = 1f;
+                        pc[i].size = 1f;
+                    }
+                    push(t, MotionEvent.ACTION_DOWN, 1, pp, pc, v, t);
+                    for (int i = 1; i < n; i++) {
+                        push(t, MotionEvent.ACTION_POINTER_DOWN | (i << MotionEvent.ACTION_POINTER_INDEX_SHIFT), i + 1, pp, pc, v, t + 20);
+                    }
+                    for (int i = n - 1; i >= 1; i--) {
+                        push(t, MotionEvent.ACTION_POINTER_UP | (i << MotionEvent.ACTION_POINTER_INDEX_SHIFT), n, pp, pc, v, t + dur);
+                    }
+                    push(t, MotionEvent.ACTION_UP, 1, pp, pc, v, t + dur + 20);
+                } catch (Throwable t) {
+                    Crash.log("touch", t);
                 }
-                int[] loc = new int[2];
-                v.getLocationOnScreen(loc);
-                long t = SystemClock.uptimeMillis();
-                int dur = hold < 40 ? 40 : hold;
-                MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[n];
-                MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[n];
-                for (int i = 0; i < n; i++) {
-                    pp[i] = new MotionEvent.PointerProperties();
-                    pp[i].id = i;
-                    pp[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
-                    pc[i] = new MotionEvent.PointerCoords();
-                    pc[i].x = xs[i] - loc[0];
-                    pc[i].y = ys[i] - loc[1];
-                    pc[i].pressure = 1f;
-                    pc[i].size = 1f;
-                }
-                push(t, MotionEvent.ACTION_DOWN, 1, pp, pc, v, t);
-                for (int i = 1; i < n; i++) {
-                    push(t, MotionEvent.ACTION_POINTER_DOWN | (i << MotionEvent.ACTION_POINTER_INDEX_SHIFT), i + 1, pp, pc, v, t + 20);
-                }
-                for (int i = n - 1; i >= 1; i--) {
-                    push(t, MotionEvent.ACTION_POINTER_UP | (i << MotionEvent.ACTION_POINTER_INDEX_SHIFT), n, pp, pc, v, t + dur);
-                }
-                push(t, MotionEvent.ACTION_UP, 1, pp, pc, v, t + dur + 20);
             }
         });
     }

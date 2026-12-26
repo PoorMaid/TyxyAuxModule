@@ -14334,19 +14334,25 @@ static EditText trgName;
     }
 
     static String httpGet(String u, String cookie) throws Throwable {
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
-        c.setConnectTimeout(4000);
-        c.setReadTimeout(6000);
-        c.setRequestProperty("Accept", "application/json");
-        if (cookie != null) {
-            c.setRequestProperty("Cookie", cookie);
+        java.net.HttpURLConnection c = null;
+        java.io.InputStream is = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(6000);
+            c.setRequestProperty("Accept", "application/json");
+            if (cookie != null) {
+                c.setRequestProperty("Cookie", cookie);
+            }
+            int code = c.getResponseCode();
+            is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            String body = is == null ? "" : new String(readAll(is), "UTF-8");
+            String ck = c.getHeaderField("Set-Cookie");
+            return code + " " + body + (ck == null ? "" : (" [ck=" + ck.split(";")[0] + "]"));
+        } finally {
+            try { if (is != null) is.close(); } catch (Throwable t) { }
+            if (c != null) c.disconnect();
         }
-        int code = c.getResponseCode();
-        java.io.InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
-        String body = is == null ? "" : new String(readAll(is), "UTF-8");
-        String ck = c.getHeaderField("Set-Cookie");
-        c.disconnect();
-        return code + " " + body + (ck == null ? "" : (" [ck=" + ck.split(";")[0] + "]"));
     }
 
     static byte[] readAll(java.io.InputStream is) throws Throwable {

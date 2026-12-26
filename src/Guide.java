@@ -324,8 +324,13 @@ public class Guide {
                         fd.dismiss();
                     } catch (Throwable t3) {
                     }
-                    orig.run();
-                    ADVANCING = false;
+                    try {
+                        orig.run();
+                    } catch (Throwable t) {
+                        Crash.log("guide", t);
+                    } finally {
+                        ADVANCING = false;
+                    }
                 }
             };
         }
@@ -335,7 +340,12 @@ public class Guide {
                 public void onClick(View v) {
                     Runnable r = acts[idx];
                     if (r != null) {
-                        r.run();
+                        try {
+                            r.run();
+                        } catch (Throwable t) {
+                            Crash.log("guide", t);
+                            ADVANCING = false;
+                        }
                     }
                 }
             });

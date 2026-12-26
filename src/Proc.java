@@ -12,11 +12,11 @@ public class Proc {
     public static final String ALL = "*";
 
     public static String self() {
+        RandomAccessFile f = null;
         try {
-            RandomAccessFile f = new RandomAccessFile("/proc/self/cmdline", "r");
+            f = new RandomAccessFile("/proc/self/cmdline", "r");
             byte[] b = new byte[256];
             int n = f.read(b);
-            f.close();
             if (n <= 0) {
                 return "";
             }
@@ -27,15 +27,17 @@ public class Proc {
             return new String(b, 0, e, "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            try { if (f != null) f.close(); } catch (Throwable t) { }
         }
     }
 
     public static String selfStart() {
+        RandomAccessFile f = null;
         try {
-            RandomAccessFile f = new RandomAccessFile("/proc/self/stat", "r");
+            f = new RandomAccessFile("/proc/self/stat", "r");
             byte[] b = new byte[1024];
             int n = f.read(b);
-            f.close();
             if (n <= 0) {
                 return "";
             }
@@ -51,6 +53,8 @@ public class Proc {
             return p[19].trim();
         } catch (Throwable t) {
             return "";
+        } finally {
+            try { if (f != null) f.close(); } catch (Throwable t) { }
         }
     }
 
@@ -63,18 +67,19 @@ public class Proc {
     }
 
     static String uid(int pid) {
+        RandomAccessFile f = null;
         try {
-            RandomAccessFile f = new RandomAccessFile("/proc/" + pid + "/status", "r");
+            f = new RandomAccessFile("/proc/" + pid + "/status", "r");
             String line;
             while ((line = f.readLine()) != null) {
                 if (line.startsWith("Uid:")) {
                     String[] p = line.trim().split("\\s+");
-                    f.close();
                     return p.length > 1 ? p[1] : "";
                 }
             }
-            f.close();
         } catch (Throwable t) {
+        } finally {
+            try { if (f != null) f.close(); } catch (Throwable t) { }
         }
         return "";
     }
@@ -119,11 +124,11 @@ public class Proc {
     }
 
     static String cmd(int pid) {
+        RandomAccessFile f = null;
         try {
-            RandomAccessFile f = new RandomAccessFile("/proc/" + pid + "/cmdline", "r");
+            f = new RandomAccessFile("/proc/" + pid + "/cmdline", "r");
             byte[] b = new byte[256];
             int n = f.read(b);
-            f.close();
             if (n <= 0) {
                 return "";
             }
@@ -134,6 +139,8 @@ public class Proc {
             return new String(b, 0, e, "UTF-8");
         } catch (Throwable t) {
             return "";
+        } finally {
+            try { if (f != null) f.close(); } catch (Throwable t) { }
         }
     }
 
