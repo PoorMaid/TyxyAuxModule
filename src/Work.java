@@ -196,6 +196,24 @@ public class Work {
         }
     }
 
+    public static Thread safeThread(final String name, final Runnable r) {
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    r.run();
+                } catch (Throwable e) {
+                    try {
+                        Crash.log(name == null ? "safe" : name, e);
+                    } catch (Throwable x) {
+                    }
+                }
+            }
+        }, name == null ? "tyxy-safe" : name);
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    }
+
     public static void io(final Runnable r) {
         io(r, null);
     }

@@ -69,7 +69,7 @@ public class Desk {
             return;
         }
         loading = true;
-        Thread t = new Thread(new Runnable() {
+        Thread t = Work.safeThread("tyxy-desk", new Runnable() {
             public void run() {
                 ArrayList<App> r = new ArrayList<App>();
                 String e = "";
@@ -142,8 +142,7 @@ public class Desk {
                     env = "";
                 }
             }
-        }, "tyxy-desk");
-        t.setDaemon(true);
+        });
         t.start();
     }
 

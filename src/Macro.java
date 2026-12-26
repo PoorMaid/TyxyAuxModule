@@ -211,7 +211,7 @@ public class Macro {
         }
         stopFlag = false;
         run = true;
-        Thread mc = new Thread(new Runnable() {
+        Thread mc = Work.safeThread("tyxy-macro", new Runnable() {
             public void run() {
                 int rep = repeat <= 0 ? 1000000 : repeat;
                 ArrayList<Step> snap;
@@ -238,8 +238,7 @@ public class Macro {
                     run = false;
                 }
             }
-        }, "tyxy-macro");
-        mc.setDaemon(true);
+        });
         mc.start();
         return true;
     }

@@ -1972,7 +1972,7 @@ public class Panel {
             return;
         }
         try {
-            int lv = Integer.parseInt(Cfg.get("weblevel", "1"));
+            int lv = Integer.parseInt(Cfg.get("weblevel", "2"));
             Bridge.level = lv < 0 ? 0 : (lv > 2 ? 2 : lv);
             Bridge.lan = "1".equals(Cfg.get("weblan", "0"));
             Bridge.setPort(Integer.parseInt(Cfg.get("webport", "47830")));
@@ -8069,7 +8069,7 @@ static EditText trgName;
                     Cfg.put("webon", "0");
                     toast("已关");
                 } else {
-                    int lv = Integer.parseInt(Cfg.get("weblevel", "1"));
+                    int lv = Integer.parseInt(Cfg.get("weblevel", "2"));
                     Bridge.level = lv < 0 ? 0 : (lv > 2 ? 2 : lv);
                     Bridge.lan = "1".equals(Cfg.get("weblan", "0"));
                     Bridge.setPort(Integer.parseInt(Cfg.get("webport", "47830")));

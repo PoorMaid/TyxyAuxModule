@@ -14,6 +14,10 @@ public class Main implements IXposedHookLoadPackage {
 
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam p) {
         try {
+            try {
+                Crash.install(Res.ctx());
+            } catch (Throwable ci) {
+            }
             run(p);
         } catch (Throwable t) {
             try {

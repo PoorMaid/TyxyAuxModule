@@ -490,11 +490,14 @@ public class WebKit {
     static void verifyLater(final Inst in, final int delay) {
         H.postDelayed(new Runnable() {
             public void run() {
-                eval(in, "(typeof window.__tyxyBox)", new Val() {
-                    public void onValue(String s) {
-                        mark(in, s);
-                    }
-                });
+                try {
+                    eval(in, "(typeof window.__tyxyBox)", new Val() {
+                        public void onValue(String s) {
+                            mark(in, s);
+                        }
+                    });
+                } catch (Throwable t) {
+                }
             }
         }, delay);
     }
@@ -564,8 +567,11 @@ public class WebKit {
         inject(i, true);
         H.postDelayed(new Runnable() {
             public void run() {
-                Inst j = pick(Panel.act());
-                eval(j, "(function(){try{if(!window.__tyxyBox){return 'no'}window.__tyxyBox.show();return 'ok'}catch(e){return 'err'}})()", cb);
+                try {
+                    Inst j = pick(Panel.act());
+                    eval(j, "(function(){try{if(!window.__tyxyBox){return 'no'}window.__tyxyBox.show();return 'ok'}catch(e){return 'err'}})()", cb);
+                } catch (Throwable t) {
+                }
             }
         }, 420);
     }

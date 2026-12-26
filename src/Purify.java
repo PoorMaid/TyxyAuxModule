@@ -362,29 +362,32 @@ public class Purify {
                             if (dv != null) {
                                 dv.postDelayed(new Runnable() {
                                     public void run() {
-                                        if (autoFill(d)) {
-                                            return;
-                                        }
-                                        if (keyblock) {
-                                            String tx = texts(d.getWindow().getDecorView(), 0);
-                                            String lk = tx.toLowerCase(java.util.Locale.US);
-                                            if (lk.indexOf("卡密") >= 0 || lk.indexOf("激活码") >= 0 || lk.indexOf("授权码") >= 0
-                                                    || lk.indexOf("请输入激活") >= 0 || lk.indexOf("未激活") >= 0
-                                                    || lk.indexOf("激活失败") >= 0 || lk.indexOf("licen") >= 0 && lk.indexOf("fail") >= 0) {
-                                                keyHits++;
-                                                try {
-                                                    d.dismiss();
-                                                } catch (Throwable tk) {
-                                                }
+                                        try {
+                                            if (autoFill(d)) {
                                                 return;
                                             }
-                                        }
-                                        int n = scan(d.getWindow().getDecorView(), 0);
-                                        if (n > 0) {
-                                            try {
-                                                d.dismiss();
-                                            } catch (Throwable t) {
+                                            if (keyblock) {
+                                                String tx = texts(d.getWindow().getDecorView(), 0);
+                                                String lk = tx.toLowerCase(java.util.Locale.US);
+                                                if (lk.indexOf("卡密") >= 0 || lk.indexOf("激活码") >= 0 || lk.indexOf("授权码") >= 0
+                                                        || lk.indexOf("请输入激活") >= 0 || lk.indexOf("未激活") >= 0
+                                                        || lk.indexOf("激活失败") >= 0 || lk.indexOf("licen") >= 0 && lk.indexOf("fail") >= 0) {
+                                                    keyHits++;
+                                                    try {
+                                                        d.dismiss();
+                                                    } catch (Throwable tk) {
+                                                    }
+                                                    return;
+                                                }
                                             }
+                                            int n = scan(d.getWindow().getDecorView(), 0);
+                                            if (n > 0) {
+                                                try {
+                                                    d.dismiss();
+                                                } catch (Throwable t) {
+                                                }
+                                            }
+                                        } catch (Throwable t) {
                                         }
                                     }
                                 }, 120);
@@ -566,17 +569,26 @@ public class Purify {
             final View root = a.getWindow().getDecorView();
             root.postDelayed(new Runnable() {
                 public void run() {
-                    sweep(a);
+                    try {
+                        sweep(a);
+                    } catch (Throwable t) {
+                    }
                 }
             }, 400);
             root.postDelayed(new Runnable() {
                 public void run() {
-                    sweep(a);
+                    try {
+                        sweep(a);
+                    } catch (Throwable t) {
+                    }
                 }
             }, 1400);
             root.postDelayed(new Runnable() {
                 public void run() {
-                    sweep(a);
+                    try {
+                        sweep(a);
+                    } catch (Throwable t) {
+                    }
                 }
             }, 3200);
         } catch (Throwable t) {

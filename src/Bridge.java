@@ -24,7 +24,7 @@ public class Bridge {
 
     public static volatile boolean on;
     public static volatile boolean lan;
-    public static volatile int level = 1;
+    public static volatile int level = 2;
     static volatile int port = 47830;
     static volatile int basePort = 47830;
     static ServerSocket ss;
@@ -177,12 +177,11 @@ public class Bridge {
                 on = true;
                 startedAt = System.currentTimeMillis();
                 lastErr = "";
-                Thread br = new Thread(new Runnable() {
+                Thread br = Work.safeThread("tyxy-bridge", new Runnable() {
                     public void run() {
                         acceptLoop();
                     }
-                }, "tyxy-bridge");
-                br.setDaemon(true);
+                });
                 br.start();
                 Rec.add("AI 服务起来了：" + urlLocal() + (lan ? (" · 局域网 " + urlLan()) : ""));
                 try {
@@ -247,14 +246,26 @@ public class Bridge {
                 }
                 continue;
             }
+            boolean alive = true;
             synchronized (LIVE) {
-                if (LIVE.size() > 16) {
+                try {
+                    if (LIVE.size() > 16) {
+                        try {
+                            LIVE.remove(0).close();
+                        } catch (Throwable t) {
+                        }
+                    }
+                    LIVE.add(s);
+                } catch (Throwable t) {
+                    alive = false;
                     try {
-                        LIVE.remove(0).close();
-                    } catch (Throwable t) {
+                        s.close();
+                    } catch (Throwable x) {
                     }
                 }
-                LIVE.add(s);
+            }
+            if (!alive) {
+                continue;
             }
             final Socket fs = s;
             Thread w1 = new Thread(null, new Runnable() {
@@ -1674,7 +1685,7 @@ public class Bridge {
             HOLD.add(s);
         }
         Rec.add("MCP SSE 连上 " + e.id);
-        Thread th = new Thread(new Runnable() {
+        Thread th = Work.safeThread("tyxy-sse", new Runnable() {
             public void run() {
                 while (!e.closed) {
                     try {
@@ -1689,15 +1700,17 @@ public class Bridge {
                     }
                 }
                 synchronized (SSES) {
-                    SSES.remove(e.id);
+                    try {
+                        SSES.remove(e.id);
+                    } catch (Throwable x) {
+                    }
                 }
                 try {
                     e.s.close();
                 } catch (Throwable t) {
                 }
             }
-        }, "tyxy-sse");
-        th.setDaemon(true);
+        });
         th.start();
     }
 

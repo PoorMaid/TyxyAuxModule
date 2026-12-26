@@ -168,6 +168,7 @@ public class Api {
         add(arr, "scope.xpSet", "在共享作用域里给某个应用开/关本模块，容器双端同步生效", "{\"pkg\":\"com.x\",\"on\":false}", 2);
         add(arr, "scope.xpAll", "共享作用域一键全开或全关", "{\"on\":false}", 2);
         add(arr, "diag.full", "一次看全：版本、端口、hook 冲突、作用域、容器、密码、模块", "{}", 1);
+        add(arr, "diag.crash", "读取最近的崩溃日志堆栈（只读），闪退排查先看这个", "{}", 1);
         add(arr, "ball.svc", "本机常驻悬浮球开关（不注入应用，靠悬浮窗权限浮在桌面）", "{\"on\":true}", 2);
         add(arr, "ball.state", "常驻球与注入球的状态", "{}", 0);
         add(arr, "ball.why", "诊断球为什么看不到（模式、注入、权限、坐标、日志）", "{}", 0);
@@ -1932,6 +1933,11 @@ public class Api {
             o.put("pwd", Sc.get("lk_p", "").length() > 0);
             o.put("port", Bridge.port());
             o.put("methods", tools().optJSONArray("tools").length());
+            return o;
+        }
+        if ("diag.crash".equals(m)) {
+            JSONObject o = new JSONObject();
+            o.put("text", Crash.text());
             return o;
         }
         if ("ui.panel".equals(m)) {

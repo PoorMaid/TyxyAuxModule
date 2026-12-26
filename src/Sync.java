@@ -44,12 +44,11 @@ public class Sync {
                         s.setSoTimeout(0);
                         linked = true;
                         Panel.log("同步：接上一个实例（旧连接已清理）");
-                        Thread rr = new Thread(new Runnable() {
+                        Thread rr = Work.safeThread("tyxy-sync-r", new Runnable() {
                             public void run() {
                                 readLoop(s);
                             }
-                        }, "tyxy-sync-r");
-                        rr.setDaemon(true);
+                        });
                         rr.start();
                     }
                 } catch (Throwable t) {

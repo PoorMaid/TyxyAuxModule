@@ -1410,61 +1410,65 @@ public class Mem {
                     byte[] buf = new byte[CHUNK + 32];
                     try {
                         f = new RandomAccessFile("/proc/self/mem", "r");
-                    } catch (Throwable e) {
-                        return;
-                    }
-                    while (!cancel) {
-                        int i = cur.getAndIncrement();
-                        if (i >= ch.size()) {
-                            break;
-                        }
-                        long off = ch.get(i)[0];
-                        int len = (int) ch.get(i)[1];
-                        int n;
-                        try {
-                            f.seek(off);
-                            n = f.read(buf, 0, len);
-                        } catch (Throwable ex) {
-                            n = 0;
-                        }
-                        if (n >= sz) {
-                            for (int p = 0; p <= n - sz; p++) {
-                                boolean ok;
-                                if (m == 0) {
-                                    if (buf[p] != nd[0]) {
+                        while (!cancel) {
+                            int i = cur.getAndIncrement();
+                            if (i >= ch.size()) {
+                                break;
+                            }
+                            long off = ch.get(i)[0];
+                            int len = (int) ch.get(i)[1];
+                            int n;
+                            try {
+                                f.seek(off);
+                                n = f.read(buf, 0, len);
+                            } catch (Throwable ex) {
+                                n = 0;
+                            }
+                            if (n >= sz) {
+                                for (int p = 0; p <= n - sz; p++) {
+                                    boolean ok;
+                                    if (m == 0) {
+                                        if (buf[p] != nd[0]) {
+                                            continue;
+                                        }
+                                        ok = true;
+                                        for (int q = 1; q < sz; q++) {
+                                            if (buf[p + q] != nd[q]) {
+                                                ok = false;
+                                                break;
+                                            }
+                                        }
+                                    } else {
+                                        double v = read(buf, p, t);
+                                        ok = v >= a && v <= b;
+                                    }
+                                    if (!ok) {
                                         continue;
                                     }
-                                    ok = true;
-                                    for (int q = 1; q < sz; q++) {
-                                        if (buf[p + q] != nd[q]) {
-                                            ok = false;
+                                    synchronized (Mem.class) {
+                                        if (addr.size() >= hitCap) {
+                                            cancel = true;
                                             break;
                                         }
+                                        addr.add(off + p);
+                                        vals.add(read(buf, p, t));
+                                        typs.add(t);
                                     }
-                                } else {
-                                    double v = read(buf, p, t);
-                                    ok = v >= a && v <= b;
-                                }
-                                if (!ok) {
-                                    continue;
-                                }
-                                synchronized (Mem.class) {
-                                    if (addr.size() >= hitCap) {
-                                        cancel = true;
-                                        break;
-                                    }
-                                    addr.add(off + p);
-                                    vals.add(read(buf, p, t));
-                                    typs.add(t);
                                 }
                             }
+                            done.addAndGet(len);
+                            progress = (int) (done.get() * 100 / Math.max(1, total));
                         }
-                        done.addAndGet(len);
-                        progress = (int) (done.get() * 100 / Math.max(1, total));
-                    }
-                    try {
-                        f.close();
                     } catch (Throwable e) {
+                        cancel = true;
+                        Crash.log("fscan", e);
+                    } finally {
+                        try {
+                            if (f != null) {
+                                f.close();
+                            }
+                        } catch (Throwable e2) {
+                        }
                     }
                 }
             }, "tyxy-scan-" + k);
@@ -3740,28 +3744,30 @@ public class Mem {
                 while (won) {
                     try {
                         Thread.sleep(800);
-                    } catch (Throwable x) {
-                    }
-                    if (!won) {
-                        break;
-                    }
-                    long p2 = wa;
-                    int t2 = wt;
-                    if (p2 == 0L) {
-                        break;
-                    }
-                    double v = peek(p2, t2);
-                    if (Math.abs(v - wlast) > 0.000001) {
-                        String msg = (wname.length() > 0 ? wname : ("0x" + Long.toHexString(p2))) + " 变了：" + fmt(wlast) + " → " + fmt(v);
-                        WLOG.add(0, hms(System.currentTimeMillis()) + "  " + fmt(wlast) + " → " + fmt(v));
-                        while (WLOG.size() > 40) {
-                            WLOG.remove(WLOG.size() - 1);
+                        if (!won) {
+                            break;
                         }
-                        wlast = v;
-                        try {
-                            Panel.toastUi(msg);
-                        } catch (Throwable x) {
+                        long p2 = wa;
+                        int t2 = wt;
+                        if (p2 == 0L) {
+                            break;
                         }
+                        double v = peek(p2, t2);
+                        if (Math.abs(v - wlast) > 0.000001) {
+                            String msg = (wname.length() > 0 ? wname : ("0x" + Long.toHexString(p2))) + " 变了：" + fmt(wlast) + " → " + fmt(v);
+                            WLOG.add(0, hms(System.currentTimeMillis()) + "  " + fmt(wlast) + " → " + fmt(v));
+                            while (WLOG.size() > 40) {
+                                WLOG.remove(WLOG.size() - 1);
+                            }
+                            wlast = v;
+                            try {
+                                Panel.toastUi(msg);
+                            } catch (Throwable x) {
+                            }
+                        }
+                    } catch (Throwable e) {
+                        Crash.log("watch", e);
+                        break;
                     }
                 }
             }
@@ -3966,31 +3972,32 @@ public class Mem {
             public void run() {
                 int idle = 0;
                 while (true) {
-                    int cnt;
-                    synchronized (Mem.class) {
-                        cnt = FZ.size();
-                    }
-                    boolean st = strong;
                     try {
-                        Thread.sleep(fzGap(cnt));
-                    } catch (Throwable t) {
-                    }
-                    Object[] snap;
-                    synchronized (Mem.class) {
-                        if (FZ.isEmpty()) {
-                            snap = null;
-                        } else {
-                            snap = FZ.toArray();
+                        int cnt;
+                        synchronized (Mem.class) {
+                            cnt = FZ.size();
                         }
-                    }
-                    if (snap == null) {
-                        idle++;
-                        if (idle > 240) {
-                            return;
+                        boolean st = strong;
+                        try {
+                            Thread.sleep(fzGap(cnt));
+                        } catch (Throwable t) {
                         }
-                        continue;
-                    }
-                    idle = 0;
+                        Object[] snap;
+                        synchronized (Mem.class) {
+                            if (FZ.isEmpty()) {
+                                snap = null;
+                            } else {
+                                snap = FZ.toArray();
+                            }
+                        }
+                        if (snap == null) {
+                            idle++;
+                            if (idle > 240) {
+                                return;
+                            }
+                            continue;
+                        }
+                        idle = 0;
                     for (int i = 0; i < snap.length; i++) {
                         try {
                             Object[] r = (Object[]) snap[i];
@@ -4048,6 +4055,13 @@ public class Mem {
                             }
                             spreadWrite(pp, tt, wv, cur);
                         } catch (Throwable t) {
+                        }
+                    }
+                    } catch (Throwable e) {
+                        Crash.log("freeze", e);
+                        try {
+                            Thread.sleep(500);
+                        } catch (Throwable x) {
                         }
                     }
                 }

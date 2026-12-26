@@ -63,6 +63,10 @@ public class Home extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         try {
+            Crash.install(this);
+        } catch (Throwable ci) {
+        }
+        try {
             Cfg.dir(this);
             Cfg.load(this);
         } catch (Throwable t) {
